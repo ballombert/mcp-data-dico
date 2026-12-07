@@ -1,0 +1,49 @@
+# Environnement de test (ADR-0013) : `docker compose run --rm tests`
+# Bases seules pour les tests locaux : `docker compose up -d mysql mssql`
+name: datadico
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: "DataDico#Root1"
+    ports:
+      - "127.0.0.1:33306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pDataDico#Root1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "DataDico#Sa12345"
+      MSSQL_PID: Developer
+    ports:
+      - "127.0.0.1:14333:1433"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'DataDico#Sa12345' -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+
+  tests:
+    build:
+      context: .
+      dockerfile: tests/Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mssql:
+        condition: service_healthy
+    environment:
+      DATADICO_REQUIRE_DB: "1"
+      DATADICO_TEST_MYSQL: "Server=mysql;Port=3306;User ID=root;Password=DataDico#Root1"
+      DATADICO_TEST_MSSQL: "Server=mssql,1433;User ID=sa;Password=DataDico#Sa12345;Encrypt=True;TrustServerCertificate=True"
+    volumes:
+      - ./artifacts/test-results:/src/artifacts/test-results

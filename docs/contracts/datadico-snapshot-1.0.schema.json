@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://datadico.local/contracts/datadico-snapshot-1.0.schema.json",
+  "title": "DataDico - instantane technique 1.0",
+  "description": "Metadonnees techniques extraites d'une base source (ADR-0005). Aucune donnee metier, aucun hote, utilisateur ou secret.",
+  "type": "object",
+  "required": ["formatVersion", "kind", "generator", "extractedAt", "source", "scope", "objects"],
+  "additionalProperties": false,
+  "properties": {
+    "formatVersion": { "type": "string", "pattern": "^1\\.[0-9]+$" },
+    "kind": { "const": "technical-snapshot" },
+    "generator": {
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+    },
+    "extractedAt": { "type": "string", "format": "date-time" },
+    "source": {
+      "type": "object",
+      "required": ["key", "displayName", "engine"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "engine": { "enum": ["mysql", "sqlserver"] },
+        "database": { "type": ["string", "null"] },
+        "serverVersion": { "type": ["string", "null"] }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "required": ["schemas", "complete"],
+      "additionalProperties": false,
+      "properties": {
+        "schemas": { "type": "array", "minItems": 1, "maxItems": 200, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "complete": { "type": "boolean" },
+        "warnings": { "type": ["array", "null"], "items": { "type": "string" } }
+      }
+    },
+    "objects": { "type": "array", "maxItems": 50000, "items": { "$ref": "#/$defs/object" } }
+  },
+  "$defs": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "nameList": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/name" } },
+    "object": {
+      "type": "object",
+      "required": ["schema", "name", "kind", "columns"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "$ref": "#/$defs/name" },
+        "name": { "$ref": "#/$defs/name" },
+        "kind": { "enum": ["table", "view"] },
+        "comment": { "type": ["string", "null"] },
+        "columns": { "type": "array", "minItems": 1, "maxItems": 5000, "items": { "$ref": "#/$defs/column" } },
+        "primaryKey": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/key" }] },
+        "uniqueConstraints": { "type": ["array", "null"], "items": { "$ref": "#/$defs/key" } },
+        "foreignKeys": { "type": ["array", "null"], "items": { "$ref": "#/$defs/foreignKey" } },
+        "indexes": { "type": ["array", "null"], "items": { "$ref": "#/$defs/index" } }
+      }
+    },
+    "column": {
+      "type": "object",
+      "required": ["name", "ordinal", "dataType", "nativeType", "isNullable"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "ordinal": { "type": "integer", "minimum": 1 },
+        "dataType": { "type": "string", "minLength": 1 },
+        "nativeType": { "type": "string", "minLength": 1 },
+        "maxLength": { "type": ["integer", "null"] },
+        "precision": { "type": ["integer", "null"] },
+        "scale": { "type": ["integer", "null"] },
+        "isNullable": { "type": "boolean" },
+        "defaultValue": { "type": ["string", "null"] },
+        "isIdentity": { "type": "boolean" },
+        "isComputed": { "type": "boolean" },
+        "computedExpression": { "type": ["string", "null"] },
+        "comment": { "type": ["string", "null"] }
+      }
+    },
+    "key": {
+      "type": "object",
+      "required": ["name", "columns"],
+      "additionalProperties": false,
+      "properties": { "name": { "type": ["string", "null"] }, "columns": { "$ref": "#/$defs/nameList" } }
+    },
+    "foreignKey": {
+      "type": "object",
+      "required": ["name", "columns", "referencedSchema", "referencedObject", "referencedColumns"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "columns": { "$ref": "#/$defs/nameList" },
+        "referencedSchema": { "$ref": "#/$defs/name" },
+        "referencedObject": { "$ref": "#/$defs/name" },
+        "referencedColumns": { "$ref": "#/$defs/nameList" },
+        "onDelete": { "type": ["string", "null"] },
+        "onUpdate": { "type": ["string", "null"] }
+      }
+    },
+    "index": {
+      "type": "object",
+      "required": ["name", "isUnique", "isPrimaryKey", "columns"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "isUnique": { "type": "boolean" },
+        "isPrimaryKey": { "type": "boolean" },
+        "type": { "type": ["string", "null"] },
+        "filter": { "type": ["string", "null"] },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": ["string", "null"] },
+              "expression": { "type": ["string", "null"] },
+              "isDescending": { "type": "boolean" },
+              "isIncluded": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

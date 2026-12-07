@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DataDico/DataDico.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DataDico.IntegrationTests/DataDico.IntegrationTests.csproj" />
+    <Project Path="tests/DataDico.Tests/DataDico.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,434 @@
+{
+  "formatVersion": "1.0",
+  "kind": "technical-snapshot",
+  "generator": {
+    "name": "datadico",
+    "version": "0.1.0"
+  },
+  "extractedAt": "2026-01-15T10:00:00+00:00",
+  "source": {
+    "key": "example-sqlserver",
+    "displayName": "Exemple sqlserver",
+    "engine": "sqlserver",
+    "database": "DataDicoTest",
+    "serverVersion": "16.0.4315.2"
+  },
+  "scope": {
+    "schemas": [
+      "hr",
+      "sales"
+    ],
+    "complete": true,
+    "warnings": []
+  },
+  "objects": [
+    {
+      "schema": "hr",
+      "name": "customer",
+      "kind": "table",
+      "comment": null,
+      "columns": [
+        {
+          "name": "id",
+          "ordinal": 1,
+          "dataType": "int",
+          "nativeType": "int",
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "label",
+          "ordinal": 2,
+          "dataType": "nvarchar",
+          "nativeType": "nvarchar(50)",
+          "maxLength": 50,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        }
+      ],
+      "primaryKey": {
+        "name": "pk_hr_customer",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniqueConstraints": [],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "name": "pk_hr_customer",
+          "isUnique": true,
+          "isPrimaryKey": true,
+          "type": "clustered",
+          "filter": null,
+          "columns": [
+            {
+              "name": "id",
+              "expression": null,
+              "isDescending": false,
+              "isIncluded": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema": "sales",
+      "name": "customer",
+      "kind": "table",
+      "comment": "Clients",
+      "columns": [
+        {
+          "name": "id",
+          "ordinal": 1,
+          "dataType": "int",
+          "nativeType": "int",
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": null,
+          "isIdentity": true,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "email",
+          "ordinal": 2,
+          "dataType": "nvarchar",
+          "nativeType": "sales.email_address",
+          "maxLength": 320,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": "Adresse de contact"
+        },
+        {
+          "name": "name",
+          "ordinal": 3,
+          "dataType": "nvarchar",
+          "nativeType": "nvarchar(100)",
+          "maxLength": 100,
+          "precision": null,
+          "scale": null,
+          "isNullable": true,
+          "defaultValue": "(N\u0027n/a\u0027)",
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "score",
+          "ordinal": 4,
+          "dataType": "decimal",
+          "nativeType": "decimal(10,2)",
+          "maxLength": null,
+          "precision": 10,
+          "scale": 2,
+          "isNullable": true,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "created_at",
+          "ordinal": 5,
+          "dataType": "datetime2",
+          "nativeType": "datetime2(3)",
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": "(sysutcdatetime())",
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "notes",
+          "ordinal": 6,
+          "dataType": "nvarchar",
+          "nativeType": "nvarchar(max)",
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "isNullable": true,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "email_upper",
+          "ordinal": 7,
+          "dataType": "nvarchar",
+          "nativeType": "nvarchar(320)",
+          "maxLength": 320,
+          "precision": null,
+          "scale": null,
+          "isNullable": true,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": true,
+          "computedExpression": "(upper([email]))",
+          "comment": null
+        }
+      ],
+      "primaryKey": {
+        "name": "pk_customer",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniqueConstraints": [
+        {
+          "name": "uq_customer_email",
+          "columns": [
+            "email"
+          ]
+        }
+      ],
+      "foreignKeys": [],
+      "indexes": [
+        {
+          "name": "pk_customer",
+          "isUnique": true,
+          "isPrimaryKey": true,
+          "type": "clustered",
+          "filter": null,
+          "columns": [
+            {
+              "name": "id",
+              "expression": null,
+              "isDescending": false,
+              "isIncluded": false
+            }
+          ]
+        },
+        {
+          "name": "uq_customer_email",
+          "isUnique": true,
+          "isPrimaryKey": false,
+          "type": "nonclustered",
+          "filter": null,
+          "columns": [
+            {
+              "name": "email",
+              "expression": null,
+              "isDescending": false,
+              "isIncluded": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema": "sales",
+      "name": "orders",
+      "kind": "table",
+      "comment": null,
+      "columns": [
+        {
+          "name": "id",
+          "ordinal": 1,
+          "dataType": "bigint",
+          "nativeType": "bigint",
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "customer_id",
+          "ordinal": 2,
+          "dataType": "int",
+          "nativeType": "int",
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "order_date",
+          "ordinal": 3,
+          "dataType": "date",
+          "nativeType": "date",
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "status",
+          "ordinal": 4,
+          "dataType": "varchar",
+          "nativeType": "varchar(20)",
+          "maxLength": 20,
+          "precision": null,
+          "scale": null,
+          "isNullable": true,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        }
+      ],
+      "primaryKey": {
+        "name": "pk_orders",
+        "columns": [
+          "id"
+        ]
+      },
+      "uniqueConstraints": [],
+      "foreignKeys": [
+        {
+          "name": "fk_orders_customer",
+          "columns": [
+            "customer_id"
+          ],
+          "referencedSchema": "sales",
+          "referencedObject": "customer",
+          "referencedColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_orders_date",
+          "isUnique": false,
+          "isPrimaryKey": false,
+          "type": "nonclustered",
+          "filter": null,
+          "columns": [
+            {
+              "name": "order_date",
+              "expression": null,
+              "isDescending": true,
+              "isIncluded": false
+            },
+            {
+              "name": "status",
+              "expression": null,
+              "isDescending": false,
+              "isIncluded": true
+            }
+          ]
+        },
+        {
+          "name": "ix_orders_open",
+          "isUnique": false,
+          "isPrimaryKey": false,
+          "type": "nonclustered",
+          "filter": "([status]=\u0027open\u0027)",
+          "columns": [
+            {
+              "name": "customer_id",
+              "expression": null,
+              "isDescending": false,
+              "isIncluded": false
+            }
+          ]
+        },
+        {
+          "name": "pk_orders",
+          "isUnique": true,
+          "isPrimaryKey": true,
+          "type": "clustered",
+          "filter": null,
+          "columns": [
+            {
+              "name": "id",
+              "expression": null,
+              "isDescending": false,
+              "isIncluded": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schema": "sales",
+      "name": "v_customer",
+      "kind": "view",
+      "comment": null,
+      "columns": [
+        {
+          "name": "id",
+          "ordinal": 1,
+          "dataType": "int",
+          "nativeType": "int",
+          "maxLength": null,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": null,
+          "isIdentity": true,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        },
+        {
+          "name": "email",
+          "ordinal": 2,
+          "dataType": "nvarchar",
+          "nativeType": "sales.email_address",
+          "maxLength": 320,
+          "precision": null,
+          "scale": null,
+          "isNullable": false,
+          "defaultValue": null,
+          "isIdentity": false,
+          "isComputed": false,
+          "computedExpression": null,
+          "comment": null
+        }
+      ],
+      "primaryKey": null,
+      "uniqueConstraints": [],
+      "foreignKeys": [],
+      "indexes": []
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+**/bin
+**/obj
+**/node_modules
+artifacts
+.git
+.vs
+.vscode
+src/DataDico/wwwroot
