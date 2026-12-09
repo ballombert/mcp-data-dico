@@ -1,6 +1,7 @@
 using DataDico.Features.Import.ResolveSource;
 using DataDico.Shared.Catalog;
 using DataDico.Shared.Contract;
+using DataDico.Shared.Sync;
 using Microsoft.EntityFrameworkCore;
 
 namespace DataDico.Features.Import.PreviewImport;
@@ -47,15 +48,22 @@ public sealed class PreviewImportHandler(CatalogDbContext db, SnapshotValidator 
         var existing = resolved.Source is null
             ? []
             : await db.CatalogObjects.AsNoTracking().Include(o => o.Columns).Where(o => o.SourceId == resolved.Source.Id).ToListAsync(ct);
-        var diff = ImportDiff.Compute(doc, existing);
+        var relations = resolved.Source is null
+            ? []
+            : await db.BusinessRelations.AsNoTracking().Include(r => r.ColumnPairs)
+                .Where(r => r.SourceId == resolved.Source.Id).ToListAsync(ct);
+        var plan = ImportPlanner.Build(doc, resolved.Source, existing, relations);
+        var diff = plan.Diff;
         var revision = resolved.Source?.Revision ?? 0;
-        var preview = new ImportPreview(Guid.NewGuid(), doc, resolved.Match!, resolved.Source?.Id, revision, diff, time.GetUtcNow());
+        var preview = new ImportPreview(Guid.NewGuid(), doc, resolved.Match!, resolved.Source?.Id, revision, diff,
+            plan.Fingerprint, plan.FingerprintEntries, time.GetUtcNow());
         store.Add(preview);
 
         return new(200, new
         {
             previewId = (Guid?)preview.Id,
             status = "ready",
+            previewVersion = preview.PreviewVersion,
             document = summary,
             target = new
             {
@@ -66,7 +74,12 @@ public sealed class PreviewImportHandler(CatalogDbContext db, SnapshotValidator 
             },
             candidates = Array.Empty<SourceCandidate>(),
             diff = diff.ToResponse(),
-            warnings = resolved.Warnings.Concat(diff.Warnings).Concat(doc.Scope.Warnings!).ToList(),
+            annotations = diff.Annotations.ToResponse(diff.AnnotationConflicts),
+            relations = diff.Relations.ToResponse(diff.RelationConflicts, diff.RelationImpacts),
+            retirement = new { applied = diff.Retirement.Applied, reason = diff.Retirement.Reason,
+                absentNotRetired = diff.Retirement.Conflicts, warnings = diff.Retirement.Warnings },
+            warnings = resolved.Warnings.Concat(diff.Warnings).Concat(doc.Scope.Warnings!)
+                .Distinct(StringComparer.Ordinal).ToList(),
         });
     }
 

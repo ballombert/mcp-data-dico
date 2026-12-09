@@ -5,12 +5,14 @@ import { describe } from '../../api/client'
 import type { SearchResponse, Source } from '../../api/types'
 import { sourcesApi } from '../sources/sourcesApi'
 import { catalogApi, type SearchParams } from './catalogApi'
+import ExportDictionaryButton from '../export/ExportDictionaryButton.vue'
 
 const route = useRoute()
 const q = ref('')
 const sourceId = ref(typeof route.query.sourceId === 'string' ? route.query.sourceId : '')
 const kind = ref('')
 const filter = ref<NonNullable<SearchParams['filter']>>('all')
+const domain = ref('')
 const page = ref(1)
 const pageSize = 25
 const sources = ref<Source[]>([])
@@ -28,6 +30,7 @@ async function search(p = 1) {
       sourceId: sourceId.value || undefined,
       kind: kind.value || undefined,
       filter: filter.value,
+      domain: domain.value.trim() || undefined,
       page: p,
       pageSize,
     })
@@ -63,9 +66,13 @@ onMounted(async () => {
       <option value="all">Actifs</option>
       <option value="undocumented">Non documentes</option>
       <option value="retired">Retires</option>
+      <option value="cleared">Descriptions effacees</option>
+      <option value="ignored">Ignores</option>
     </select>
+    <input v-model="domain" placeholder="Domaine" maxlength="100" aria-label="Domaine" />
     <button type="submit">Rechercher</button>
   </form>
+  <ExportDictionaryButton v-if="sourceId" :source-id="sourceId" />
   <p class="error">{{ error }}</p>
   <template v-if="result">
     <p class="total">{{ result.total }} objet(s) - page {{ result.page }} / {{ pageCount }}</p>
@@ -76,11 +83,12 @@ onMounted(async () => {
           <td>
             <RouterLink :to="`/catalog/objects/${item.id}`">{{ item.qualifiedName }}</RouterLink>
             <span v-if="item.status === 'retired'" class="badge warn">retire</span>
+            <span v-if="item.isIgnored" class="badge warn">ignore</span>
           </td>
           <td>{{ item.sourceName }}</td>
           <td>{{ item.kind }}</td>
           <td>{{ item.columnCount }}</td>
-          <td>{{ item.summary ?? '' }}</td>
+          <td><span class="badge">{{ item.descriptionStatus }}</span> {{ item.summary ?? '' }}</td>
         </tr>
       </tbody>
     </table>

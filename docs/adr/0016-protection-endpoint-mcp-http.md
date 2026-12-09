@@ -1,6 +1,6 @@
 # ADR-0016 - Protection locale de l'endpoint MCP HTTP
 
-- Statut : Proposee
+- Statut : Acceptee
 - Date : 2026-12-07
 
 ## Contexte

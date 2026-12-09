@@ -3,10 +3,18 @@ import { ref, watch } from 'vue'
 import { describe } from '../../api/client'
 import type { CatalogObject } from '../../api/types'
 import { catalogApi } from './catalogApi'
+import AnnotationEditor from './AnnotationEditor.vue'
+import ColumnAnnotationDialog from './ColumnAnnotationDialog.vue'
+import RelationsPanel from '../relations/RelationsPanel.vue'
 
 const props = defineProps<{ id: string }>()
 const obj = ref<CatalogObject | null>(null)
 const error = ref('')
+const editingColumn = ref<{ id: number; name: string; comment?: string | null } | null>(null)
+
+async function load(id = props.id) {
+  obj.value = await catalogApi.object(id)
+}
 
 watch(
   () => props.id,
@@ -14,7 +22,7 @@ watch(
     error.value = ''
     obj.value = null
     try {
-      obj.value = await catalogApi.object(id)
+      await load(id)
     } catch (e) {
       error.value = describe(e)
     }
@@ -31,8 +39,15 @@ const cols = (c: string[]) => c.join(', ')
   <template v-if="obj">
     <h1>{{ obj.qualifiedName }} <span class="badge">{{ obj.kind }}</span>
       <span v-if="obj.status === 'retired'" class="badge warn">retire</span></h1>
+    <p v-if="obj.status === 'retired'" class="warn" data-test="retired-banner">
+      Objet retire le {{ obj.retiredAt ? new Date(obj.retiredAt).toLocaleDateString() : '' }},
+      documentation conservee.
+    </p>
     <p>Source : {{ obj.sourceName }}</p>
     <p v-if="obj.comment"><em>Commentaire natif :</em> {{ obj.comment }}</p>
+    <span v-if="obj.annotation.isIgnored" class="badge warn">Ignore</span>
+    <h2>Annotation metier</h2>
+    <AnnotationEditor type="object" :id="obj.id" :native-comment="obj.nativeComment" @saved="load()" />
 
     <h2>Colonnes</h2>
     <table class="columns">
@@ -42,7 +57,10 @@ const cols = (c: string[]) => c.join(', ')
           <td>{{ c.ordinal }}</td>
           <td>{{ c.name }}
             <span v-if="c.isIdentity" class="badge">identite</span>
-            <span v-if="c.isComputed" class="badge">calculee</span></td>
+            <span v-if="c.isComputed" class="badge">calculee</span>
+            <span v-if="c.annotation.isSensitive" class="badge warn">Sensible</span>
+            <span v-if="c.annotation.enumValues.length" class="badge">Enumeration ({{ c.annotation.enumValues.length }})</span>
+            <button type="button" @click="editingColumn = { id: c.id, name: c.name, comment: c.comment }">Annoter</button></td>
           <td>{{ c.nativeType }}</td>
           <td>{{ c.isNullable ? 'oui' : 'non' }}</td>
           <td>{{ c.defaultValue ?? '' }}</td>
@@ -81,6 +99,8 @@ const cols = (c: string[]) => c.join(', ')
       <li v-if="!obj.referencedBy.length">Aucun objet.</li>
     </ul>
 
+    <RelationsPanel :object="obj" />
+
     <h2>Index</h2>
     <table v-if="obj.indexes.length">
       <thead><tr><th>Nom</th><th>Unique</th><th>Colonnes</th><th>Filtre</th></tr></thead>
@@ -94,5 +114,7 @@ const cols = (c: string[]) => c.join(', ')
       </tbody>
     </table>
     <p v-else>Aucun index.</p>
+    <ColumnAnnotationDialog v-if="editingColumn" :column-id="editingColumn.id" :column-name="editingColumn.name"
+      :native-comment="editingColumn.comment" @close="editingColumn = null" @saved="load(); editingColumn = null" />
   </template>
 </template>

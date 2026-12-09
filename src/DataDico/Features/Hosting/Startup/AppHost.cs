@@ -1,12 +1,19 @@
+using DataDico.Features.Catalog.Annotate;
 using DataDico.Features.Catalog.BrowseCatalog;
 using DataDico.Features.Extraction.ExportSnapshot;
 using DataDico.Features.Extraction.ExtractSchema;
+using DataDico.Features.Export.ExportDictionary;
 using DataDico.Features.Hosting.EmbeddedUi;
 using DataDico.Features.Import;
 using DataDico.Features.Import.ApplyImport;
 using DataDico.Features.Import.PreviewImport;
 using DataDico.Features.Import.ResolveSource;
+using DataDico.Features.Import.ResolveConflicts;
+using DataDico.Features.Mcp.HttpTransport;
 using DataDico.Features.Operations.TrackOperation;
+using DataDico.Features.Relations.BusinessRelations;
+using DataDico.Features.Sync.SchemaDrift;
+using DataDico.Features.Sync.RenameMapping;
 using DataDico.Features.Sources.DeclareSource;
 using DataDico.Features.Sources.ListSchemas;
 using DataDico.Features.Sources.TestConnection;
@@ -17,6 +24,7 @@ using DataDico.Shared.Introspection;
 using DataDico.Shared.Operations;
 using DataDico.Shared.Secrets;
 using DataDico.Shared.Security;
+using DataDico.Shared.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
@@ -46,16 +54,11 @@ public static class AppHost
         });
 
         var s = builder.Services;
+        s.AddCatalog(paths.DataDir);
         s.AddSingleton(paths);
         s.AddSingleton(limits);
         s.AddSingleton<SnapshotValidator>();
         s.AddSingleton(new SnapshotStore(paths.SnapshotsDir));
-        s.AddSingleton(new CatalogDatabase(paths.DataDir));
-        s.AddDbContext<CatalogDbContext>((sp, o) =>
-        {
-            sp.GetRequiredService<CatalogDatabase>().Configure(o);
-            o.AddInterceptors(sp.GetServices<IInterceptor>());
-        });
         s.AddSingleton<ISecretResolver>(new SecretResolver(paths.DataDir));
         s.AddSingleton<IIntrospectorFactory, IntrospectorFactory>();
         s.AddSingleton<ConnectionSettingsFactory>();
@@ -68,8 +71,17 @@ public static class AppHost
         s.AddScoped<ExtractSchemaHandler>();
         s.AddScoped<PreviewImportHandler>();
         s.AddScoped<ApplyImportHandler>();
+        s.AddScoped<ResolveConflictsHandler>();
         s.AddScoped<SearchCatalogHandler>();
         s.AddScoped<GetObjectHandler>();
+        s.AddScoped<AnnotateHandler>();
+        s.AddScoped<RelationStatusService>();
+        s.AddScoped<RelationValidator>();
+        s.AddScoped<BusinessRelationsHandler>();
+        s.AddScoped<ExportDictionaryHandler>();
+        s.AddScoped<SchemaDriftHandler>();
+        s.AddScoped<RenameMappingHandler>();
+        s.AddDataDicoMcpHttp();
 
         s.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
         s.AddProblemDetails();
@@ -97,8 +109,15 @@ public static class AppHost
         app.MapExportSnapshot();
         app.MapPreviewImport();
         app.MapApplyImport();
+        app.MapResolveConflicts();
         app.MapBrowseCatalog();
+        app.MapAnnotate();
+        app.MapBusinessRelations();
+        app.MapExportDictionary();
+        app.MapSchemaDrift();
+        app.MapRenameMapping();
         app.MapApiNotFound();
+        app.MapDataDicoMcp();
         app.MapEmbeddedUiFallback();
         return app;
     }

@@ -3,7 +3,8 @@
 | Champ | Valeur |
 |---|---|
 | Increment | R4 - Analyse SQL |
-| Statut | Spec prete |
+| Statut | Bloquee |
+| Blocage | R3 doit etre Terminee ; ADR-0011 et ADR-0017 doivent etre acceptees apres preuve de faisabilite. |
 | Exigences | EF-13. |
 | Dependances | [US-31](../../R4/US-31-autoriser-plans/README.md) |
 | Slice code | [`src/DataDico/Features/Analysis/EstimatedPlan`](../../../../src/DataDico/Features/Analysis/EstimatedPlan/README.md) |

@@ -52,6 +52,10 @@ public sealed class CatalogDatabase(string dataDir)
             {
                 await Task.Delay(200, ct);
             }
+            catch (IOException) when (DateTime.UtcNow >= deadline)
+            {
+                throw new CatalogLockedException(path);
+            }
         }
     }
 
@@ -76,3 +80,6 @@ public sealed class CatalogDatabase(string dataDir)
 
 public sealed class CatalogTooNewException(IReadOnlyList<string> migrations)
     : Exception($"Le catalogue a ete cree par une version plus recente ({string.Join(", ", migrations)}).");
+
+public sealed class CatalogLockedException(string path)
+    : Exception($"Le catalogue est verrouille par un autre processus ({path}).");

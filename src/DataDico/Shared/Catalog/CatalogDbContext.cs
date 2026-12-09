@@ -9,6 +9,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     public DbSet<SourceAlias> SourceAliases => Set<SourceAlias>();
     public DbSet<CatalogObject> CatalogObjects => Set<CatalogObject>();
     public DbSet<CatalogColumn> CatalogColumns => Set<CatalogColumn>();
+    public DbSet<BusinessRelationEntity> BusinessRelations => Set<BusinessRelationEntity>();
+    public DbSet<BusinessRelationColumnEntity> BusinessRelationColumns => Set<BusinessRelationColumnEntity>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -24,7 +26,9 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             e.HasIndex(x => x.Key).IsUnique();
             e.Property(x => x.Key).HasMaxLength(100);
             e.Property(x => x.DisplayName).HasMaxLength(100);
-            e.Property(x => x.Description).HasMaxLength(2000);
+            e.Property(x => x.Description).HasMaxLength(4000);
+            e.Property(x => x.DescriptionStatus).HasMaxLength(20).HasDefaultValue(Annotations.DescriptionStatus.Undocumented);
+            e.Property(x => x.AnnotationVersion).HasDefaultValue(1L).IsConcurrencyToken();
             e.Property(x => x.Engine).HasMaxLength(20);
             e.Property(x => x.SecretRef).HasMaxLength(64);
             e.Property(x => x.Revision).IsConcurrencyToken();
@@ -43,12 +47,51 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             e.HasMany(x => x.Columns).WithOne().HasForeignKey(x => x.ObjectId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.Kind).HasMaxLength(10);
             e.Property(x => x.Status).HasMaxLength(10);
+            e.Property(x => x.Description).HasMaxLength(4000);
+            e.Property(x => x.DescriptionStatus).HasMaxLength(20).HasDefaultValue(Annotations.DescriptionStatus.Undocumented);
+            e.Property(x => x.Domain).HasMaxLength(100);
+            e.Property(x => x.AnnotationVersion).HasDefaultValue(1L).IsConcurrencyToken();
+            e.HasIndex(x => new { x.SourceId, x.Domain });
+            e.Property(x => x.IsIgnored).HasDefaultValue(false);
         });
         b.Entity<CatalogColumn>(e =>
         {
             e.HasIndex(x => new { x.ObjectId, x.Name }).IsUnique();
             e.HasIndex(x => x.Name);
             e.Property(x => x.Status).HasMaxLength(10);
+            e.Property(x => x.Description).HasMaxLength(4000);
+            e.Property(x => x.DescriptionStatus).HasMaxLength(20).HasDefaultValue(Annotations.DescriptionStatus.Undocumented);
+            e.Property(x => x.IsSensitive).HasDefaultValue(false);
+            e.Property(x => x.EnumValuesJson).HasDefaultValue("[]");
+            e.Property(x => x.AnnotationVersion).HasDefaultValue(1L).IsConcurrencyToken();
+            e.Ignore(x => x.EnumValues);
+        });
+        b.Entity<BusinessRelationEntity>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Key).IsUnique();
+            e.HasIndex(x => new { x.SourceId, x.Status });
+            e.HasIndex(x => x.FromObjectId);
+            e.HasIndex(x => x.ToObjectId);
+            e.HasIndex(x => new { x.SourceId, x.Signature }).IsUnique();
+            e.Property(x => x.Key).HasMaxLength(32);
+            e.Property(x => x.Signature).HasMaxLength(1400);
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.Property(x => x.Description).HasMaxLength(2000);
+            e.Property(x => x.Status).HasMaxLength(10);
+            e.Property(x => x.Version).HasDefaultValue(1L).IsConcurrencyToken();
+            e.Property(x => x.OrphanReasonsJson).HasDefaultValue("[]");
+            e.Ignore(x => x.OrphanReasons);
+            e.HasMany(x => x.ColumnPairs).WithOne().HasForeignKey(x => x.RelationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Source>().WithMany().HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<CatalogObject>().WithMany().HasForeignKey(x => x.FromObjectId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CatalogObject>().WithMany().HasForeignKey(x => x.ToObjectId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<BusinessRelationColumnEntity>(e =>
+        {
+            e.HasKey(x => new { x.RelationId, x.Ordinal });
+            e.HasOne<CatalogColumn>().WithMany().HasForeignKey(x => x.FromColumnId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CatalogColumn>().WithMany().HasForeignKey(x => x.ToColumnId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

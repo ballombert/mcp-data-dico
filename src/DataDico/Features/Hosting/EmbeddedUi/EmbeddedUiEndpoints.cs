@@ -41,6 +41,8 @@ public static class EmbeddedUiEndpoints
         var provider = ((IApplicationBuilder)app).Properties["DataDico.UiProvider"] as IFileProvider;
         app.MapMethods("/{**path}", ["GET", "HEAD"], async (HttpContext ctx) =>
         {
+            if (ctx.Request.Path.StartsWithSegments("/mcp"))
+                return Results.NotFound();
             if (provider is null)
                 return Results.Text(NotBuilt, "text/plain; charset=utf-8", statusCode: StatusCodes.Status503ServiceUnavailable);
             var accept = ctx.Request.Headers.Accept.ToString();

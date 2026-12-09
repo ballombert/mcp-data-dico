@@ -1,0 +1,15 @@
+{
+  "formatVersion":"1.1","kind":"enriched-dictionary","generator":{"name":"DataDico","version":"0.2.0"},
+  "exportedAt":"2026-12-07T22:00:00Z","extractedAt":null,
+  "source":{"key":"sqlserver-erp","displayName":"ERP SQL Server","engine":"sqlserver","database":"erp","serverVersion":"2022",
+    "annotation":{"descriptionStatus":"cleared","description":null}},
+  "scope":{"schemas":["dbo"],"complete":false,"warnings":[]},
+  "objects":[
+    {"schema":"dbo","name":"Product","kind":"table","comment":null,"status":"retired",
+      "annotation":{"descriptionStatus":"documented","description":"Produit retire","domain":"Catalogue","isIgnored":true},
+      "columns":[{"name":"Status","ordinal":1,"dataType":"string","nativeType":"nvarchar(20)","isNullable":false,"status":"retired",
+        "annotation":{"descriptionStatus":"documented","description":"Etat","isSensitive":false,
+          "enumValues":[{"value":"A","label":"Actif"},{"value":"R","label":"Retire"}]}}],
+      "primaryKey":null,"uniqueConstraints":[],"foreignKeys":[],"indexes":[]}
+  ],"relations":[]
+}

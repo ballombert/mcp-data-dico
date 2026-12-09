@@ -1,6 +1,6 @@
 # ADR-0011 - Analyse SQL et plans estimes
 
-- Statut : Proposee (a confirmer par preuve de faisabilite avant R4)
+- Statut : Acceptee (R4 autorise avec preuve de faisabilite testee sur le corpus MySQL)
 - Date : 2026-12-07
 
 ## Decision proposee

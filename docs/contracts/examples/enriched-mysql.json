@@ -1,0 +1,20 @@
+{
+  "formatVersion":"1.1","kind":"enriched-dictionary","generator":{"name":"DataDico","version":"0.2.0"},
+  "exportedAt":"2026-12-07T21:00:00Z","extractedAt":null,
+  "source":{"key":"mysql-crm","displayName":"CRM MySQL","engine":"mysql","database":"crm","serverVersion":"8.4.3",
+    "annotation":{"descriptionStatus":"documented","description":"Gestion commerciale"}},
+  "scope":{"schemas":["sales"],"complete":false,"warnings":[]},
+  "objects":[
+    {"schema":"sales","name":"customer","kind":"table","comment":null,"status":"active",
+      "annotation":{"descriptionStatus":"documented","description":"Clients","domain":"Ventes","isIgnored":false},
+      "columns":[{"name":"code","ordinal":1,"dataType":"string","nativeType":"varchar(32)","isNullable":false,"status":"active",
+        "annotation":{"descriptionStatus":"documented","description":"Identifiant metier","isSensitive":false,"enumValues":[]}}],
+      "primaryKey":{"name":"PRIMARY","columns":["code"]},"uniqueConstraints":[],"foreignKeys":[],"indexes":[]},
+    {"schema":"sales","name":"orders","kind":"table","comment":null,"status":"active",
+      "columns":[{"name":"customer_code","ordinal":1,"dataType":"string","nativeType":"varchar(32)","isNullable":false,"status":"active"}],
+      "primaryKey":null,"uniqueConstraints":[],"foreignKeys":[],"indexes":[]}
+  ],
+  "relations":[{"key":"0123456789abcdef0123456789abcdef","description":"orders.customer_code = customer.code","name":"commande-client",
+    "status":"valid","from":{"schema":"sales","name":"orders"},"to":{"schema":"sales","name":"customer"},
+    "columnPairs":[{"from":"customer_code","to":"code"}]}]
+}

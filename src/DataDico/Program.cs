@@ -1,3 +1,4 @@
+using DataDico.Features.Mcp.StdioHost;
 using DataDico.Features.Hosting.Startup;
 using DataDico.Shared.Catalog;
 
@@ -9,6 +10,7 @@ public static class Program
     public const int ExitError = 1;
     public const int ExitUsage = 2;
     public const int ExitCatalogTooNew = 3;
+    public const int ExitCatalogLocked = 4;
 
     public static async Task<int> Main(string[] args)
     {
@@ -32,6 +34,12 @@ public static class Program
             case CommandKind.Help:
                 Console.WriteLine(CommandLine.Usage);
                 return ExitOk;
+            case CommandKind.McpHelp:
+                await Console.Error.WriteLineAsync(CommandLine.Usage);
+                return ExitOk;
+            case CommandKind.McpStdio:
+                Console.SetOut(Console.Error);
+                return await StdioHostRunner.RunAsync(new StdioOptions(options.DataDir));
         }
 
         var paths = DataDirectory.Ensure(DataDirectory.Resolve(options.DataDir));
@@ -50,6 +58,11 @@ public static class Program
             await Console.Error.WriteLineAsync("catalog-locked : le catalogue est verrouille par un autre processus.");
             return ExitError;
         }
+        catch (CatalogLockedException ex)
+        {
+            await Console.Error.WriteLineAsync($"catalog-locked : {ex.Message}");
+            return ExitCatalogLocked;
+        }
 
         try
         {
@@ -62,6 +75,7 @@ public static class Program
             return ExitError;
         }
         Console.WriteLine($"DataDico {HealthEndpoints.Version} disponible sur http://localhost:{options.Port}/ (donnees : {paths.DataDir})");
+        Console.WriteLine($"MCP HTTP : http://127.0.0.1:{options.Port}/mcp");
         await app.WaitForShutdownAsync();
         return ExitOk;
     }

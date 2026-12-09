@@ -2,6 +2,7 @@ using System.Text.Json;
 using DataDico.Shared.Contract;
 using DataDico.Shared.Http;
 using DataDico.Shared.Operations;
+using DataDico.Shared.Sync;
 
 namespace DataDico.Features.Import.PreviewImport;
 

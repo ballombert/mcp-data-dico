@@ -1,5 +1,5 @@
 import { api, json } from '../../api/client'
-import type { ApplyResult, Preview } from '../../api/types'
+import type { ApplyResult, ChangesPage, ConflictPage, Preview } from '../../api/types'
 
 export interface Resolution {
   resolution?: 'create' | 'associate'
@@ -16,6 +16,15 @@ export const importApi = {
   },
   previewOperation: (operationId: string, r: Resolution = {}) =>
     api<Preview>('/api/imports/preview', json('POST', { snapshotOperationId: operationId, ...r })),
-  apply: (previewId: string) => api<ApplyResult>(`/api/imports/${previewId}/apply`, json('POST')),
+  conflicts: (previewId: string, page = 1, pageSize = 50) =>
+    api<ConflictPage>(`/api/imports/${previewId}/conflicts?page=${page}&pageSize=${pageSize}`),
+  changes: (previewId: string, annotatedOnly = false, page = 1, pageSize = 25) =>
+    api<ChangesPage>(`/api/imports/${previewId}/changes?change=modified&annotatedOnly=${annotatedOnly}&page=${page}&pageSize=${pageSize}`),
+  resolve: (previewId: string, all?: 'keep-local' | 'replace', items: { id: string; choice: 'keep-local' | 'replace' }[] = []) =>
+    api<Preview>(`/api/imports/${previewId}/resolutions`, json('PUT', { all, items })),
+  renames: (previewId: string, items: { fromObjectId: number; to: { schema: string; name: string } }[]) =>
+    api<Preview>(`/api/imports/${previewId}/renames`, json('PUT', { items })),
+  apply: (previewId: string, previewVersion: number) =>
+    api<ApplyResult>(`/api/imports/${previewId}/apply`, json('POST', { previewVersion })),
   discard: (previewId: string) => api<void>(`/api/imports/${previewId}`, { method: 'DELETE' }),
 }

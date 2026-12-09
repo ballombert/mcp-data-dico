@@ -6,7 +6,8 @@ export interface SearchParams {
   sourceId?: string
   schema?: string
   kind?: string
-  filter?: 'all' | 'undocumented' | 'retired'
+  filter?: 'all' | 'undocumented' | 'cleared' | 'retired' | 'ignored'
+  domain?: string
   page?: number
   pageSize?: number
 }

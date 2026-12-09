@@ -1,6 +1,6 @@
 # Architecture technique commune - R3 Contexte MCP
 
-Statut : Prete. ADR appliques : 0002, 0003, 0004, 0005, 0007, 0009, 0013, 0015 (Proposee), 0016 (Proposee). Complete [ARCHITECTURE-R1](../R1/ARCHITECTURE-R1.md) et suppose livrees les annotations R2 (voir "Modele R2 suppose"). Les specs techniques des stories R3 referencent ce document au lieu de le repeter.
+Statut : Prete. ADR appliques : 0002, 0003, 0004, 0005, 0007, 0009, 0013, 0015 (Acceptee), 0016 (Acceptee). Complete [ARCHITECTURE-R1](../R1/ARCHITECTURE-R1.md) et suppose livrees les annotations R2 (voir "Modele R2 suppose"). Les specs techniques des stories R3 referencent ce document au lieu de le repeter.
 
 ## Vue d'ensemble
 
@@ -123,7 +123,7 @@ Messages francais fixes par code (pas de message de pilote). Une indisponibilite
 ## Identites et noms qualifies
 
 - Une source est designee par `datasource` = `Sources.Key` (GUID portable, ADR-0005), jamais par l'Id SQLite ni le libelle.
-- Nom qualifie canonique (`QualifiedName.Format`) : `schema.nom`. Une partie contenant `.`, `"` ou un espace en tete/fin est entouree de guillemets doubles, `"` double (`"ma.base"."t""x"`). `QualifiedName.TryParse` accepte exactement cette grammaire (longueur max 300) ; pas de normalisation de casse (comparaison ordinale, ADR-0005).
+- Nom qualifie canonique (`QualifiedName.Format`) : `schema.nom`. Une partie contenant `.`, `"` ou un espace en tete/fin est entouree de guillemets doubles, `"` double (`"ma.base"."t""x"`). Chaque partie fait au plus 300 caracteres. Avec l'echappement maximal des deux parties, le nom qualifie complet fait au plus `QualifiedName.MaxLength = 1205` caracteres (`2 x (2 x 300 + 2) + 1`). `QualifiedName.TryParse` accepte cette longueur complete ; pas de normalisation de casse (comparaison ordinale, ADR-0005).
 - `search_tables` renvoie `qualifiedName` sous cette forme : il peut etre repasse tel quel a `get_tables_context`.
 
 ## Visibilite (`CatalogVisibility`)
@@ -167,14 +167,17 @@ Regle d'annotation exposee : une description d'annotation n'est renvoyee que si 
 | `ContextMaxIncomingPerObject` | 50 | 0..500 | FK entrantes + relations metier entrantes par objet |
 | `ContextMaxResponseBytes` | 131072 | 16384..1048576 | taille UTF-8 du JSON structure |
 | `CursorMaxLength` | 1024 | fixe | curseurs |
-| `NameMaxLength` | 300 | fixe | noms qualifies, filtres `schema` |
+| `NameMaxLength` | 300 | fixe | parties de nom qualifie, filtres `schema` |
+| `QualifiedNameMaxLength` | 1205 | fixe (`QualifiedName.MaxLength`) | noms qualifies complets, notamment `get_tables_context.tables[]` |
 
 Toute limite atteinte est visible dans la reponse (`hasMore`/`nextCursor`, `truncated`, `columnsTruncated`, `notReturned`, `request-too-large`) : aucun succes ne dissimule une troncature (EF-10).
 
 ## Curseurs (`McpCursor`)
 
-- Format : base64url (sans padding) d'un JSON compact `{ "v": 1, "t": "<outil>", "f": "<empreinte>", "k": [ ...cle de la derniere ligne... ] }`.
+- Format : base64url (sans padding) d'un JSON compact `{ "v": 1, "t": "<outil>", "f": "<empreinte>", "k": [ ...point de reprise... ] }`.
+- `k` est un point de reprise compact propre a l'outil, pas une chaine a interpreter par le client. `list_datasources` utilise l'Id de source et l'empreinte de `(DisplayName, Key)` ; `search_tables` utilise `rank`, l'Id d'objet et l'empreinte de `(rank, Schema, Name, Source.Key)`. Le handler relit l'ancienne cle du checkpoint dans la transaction courante et rejette le curseur si l'empreinte ne correspond plus. Ainsi, la taille ne depend plus de la longueur ou de l'encodage JSON des noms legaux.
 - `f` = 16 premiers caracteres hex du SHA-256 des filtres normalises (`query` reduit/trim, `datasource`, `schema`, `kind`), hors `limit` (changer `limit` entre deux pages est permis).
+- L'encodage applique la meme limite fixe que le decodage, les options et le schema MCP (`CursorMaxLength = 1024`). Un point de reprise qui ne peut pas tenir dans cette limite est une erreur interne, jamais un `nextCursor` invalide.
 - Deterministe (ni horodatage ni aleatoire) : meme catalogue + memes parametres => meme curseur, quel que soit le transport.
 - Pagination par cle (keyset) : chaque element visible pendant tout le parcours est renvoye exactement une fois ; un element cree, retire ou ignore pendant le parcours peut apparaitre ou non. `total` est recalcule a chaque page.
 

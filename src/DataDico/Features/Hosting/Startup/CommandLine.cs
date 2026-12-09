@@ -1,6 +1,8 @@
+using DataDico.Features.Mcp.StdioHost;
+
 namespace DataDico.Features.Hosting.Startup;
 
-public enum CommandKind { Serve, Version, Help }
+public enum CommandKind { Serve, Version, Help, McpHelp, McpStdio }
 
 public sealed record CommandLineOptions(CommandKind Command, string? DataDir, int Port);
 
@@ -13,12 +15,19 @@ public static class CommandLine
     public const string Usage = """
         Usage :
           datadico [serve] [--data-dir <dir>] [--port <1024-65535>]
+          datadico mcp stdio [--data-dir <dir>]
           datadico --version
           datadico --help
         """;
 
     public static CommandLineOptions Parse(IReadOnlyList<string> args)
     {
+        if (args.Count > 0 && args[0] == "mcp")
+        {
+            var options = McpCommand.Parse(args);
+            return new(options.Help ? CommandKind.McpHelp : CommandKind.McpStdio, options.DataDir, DefaultPort);
+        }
+
         var command = CommandKind.Serve;
         string? dataDir = null;
         var port = DefaultPort;

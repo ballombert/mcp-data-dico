@@ -35,6 +35,18 @@ public class ContractSchemaTests
         node["password"] = "x";
         Assert.False(ContractSchema.Evaluate(node.ToJsonString()).IsValid);
     }
+
+    [Fact]
+    public void Enriched_examples_are_valid()
+    {
+        foreach (var name in new[] { "enriched-mysql.json", "enriched-sqlserver.json" })
+        {
+            var json = File.ReadAllText(Path.Combine(ContractSchema.ContractsDir, "examples", name));
+            ContractSchema.AssertValid(json);
+            var document = JsonSerializer.Deserialize<SnapshotDocument>(json, SnapshotJson.Options)!;
+            Assert.Empty(new SnapshotValidator(new SnapshotLimits()).Validate(document));
+        }
+    }
 }
 
 public class SnapshotValidatorTests
@@ -96,10 +108,96 @@ public class SnapshotValidatorTests
     }
 
     [Fact]
+    public void Maximum_identifier_names_are_accepted_consistently()
+    {
+        var part = new string('a', 300);
+        var doc = TestData.Document(
+            "k",
+            [part],
+            [TestData.Table(part, part, TestData.Col(part, 1))]);
+
+        Assert.Empty(Validate(doc));
+        ContractSchema.AssertValid(System.Text.Json.JsonSerializer.Serialize(doc, SnapshotJson.Options));
+
+        doc.Objects![0].Name += "a";
+        Assert.Contains(Validate(doc), issue =>
+            issue.Path == "objects[0]" && issue.Code == "invalid-value");
+    }
+
+    [Fact]
     public void Foreign_key_to_schema_outside_scope_is_allowed()
     {
         var doc = TestData.Snapshot("k", "a");
         doc.Objects![1].ForeignKeys![0].ReferencedSchema = "other";
         Assert.Empty(Validate(doc));
+    }
+
+    [Fact]
+    public void Snapshot_1_0_still_accepted()
+    {
+        var doc = TestData.Snapshot("k", "a");
+        Assert.Empty(Validate(doc));
+    }
+
+    [Fact]
+    public void Enriched_with_1_0_is_unsupported_kind()
+    {
+        var doc = TestData.Snapshot("k", "a");
+        doc.Kind = SnapshotDocument.EnrichedDictionaryKind;
+        Assert.Contains(Validate(doc), i => i.Code == "unsupported-kind");
+    }
+
+    [Theory]
+    [InlineData("dangling-relation-reference")]
+    [InlineData("relation-column-not-in-object")]
+    [InlineData("relation-pair-incomplete")]
+    [InlineData("duplicate-relation-key")]
+    [InlineData("too-many-pairs")]
+    [InlineData("too-many-relations")]
+    [InlineData("too-many-enum-values")]
+    [InlineData("duplicate-enum-value")]
+    [InlineData("invalid-annotation")]
+    [InlineData("status-not-allowed")]
+    public void Enriched(string expectedCode)
+    {
+        var path = Path.Combine(ContractSchema.ContractsDir, "examples", "enriched-mysql.json");
+        var doc = JsonSerializer.Deserialize<SnapshotDocument>(File.ReadAllText(path), SnapshotJson.Options)!;
+        var limits = new SnapshotLimits();
+        switch (expectedCode)
+        {
+            case "dangling-relation-reference":
+                doc.Relations![0].To!.Name = "missing";
+                break;
+            case "relation-column-not-in-object":
+                doc.Relations![0].ColumnPairs![0].From = "missing";
+                break;
+            case "relation-pair-incomplete":
+                doc.Relations![0].ColumnPairs![0].To = null;
+                break;
+            case "duplicate-relation-key":
+                doc.Relations!.Add(doc.Relations[0]);
+                break;
+            case "too-many-pairs":
+                limits.MaxRelationPairs = 0;
+                break;
+            case "too-many-relations":
+                limits.MaxRelations = 0;
+                break;
+            case "too-many-enum-values":
+                limits.MaxEnumValues = 0;
+                doc.Objects![0].Columns![0].Annotation!.EnumValues = [new() { Value = "A", Label = "A" }];
+                break;
+            case "duplicate-enum-value":
+                doc.Objects![0].Columns![0].Annotation!.EnumValues =
+                    [new() { Value = "A", Label = "A" }, new() { Value = "A", Label = "B" }];
+                break;
+            case "invalid-annotation":
+                doc.Source!.Annotation!.DescriptionStatus = "invalid";
+                break;
+            case "status-not-allowed":
+                doc.Kind = SnapshotDocument.TechnicalSnapshotKind;
+                break;
+        }
+        Assert.Contains(Validate(doc, limits), i => i.Code == expectedCode);
     }
 }

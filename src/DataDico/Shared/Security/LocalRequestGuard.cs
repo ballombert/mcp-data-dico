@@ -1,5 +1,6 @@
 using System.Net;
 using DataDico.Shared.Http;
+using Microsoft.Net.Http.Headers;
 
 namespace DataDico.Shared.Security;
 
@@ -10,6 +11,7 @@ public sealed class LocalRequestGuard(RequestDelegate next)
 
     public async Task InvokeAsync(HttpContext context)
     {
+        var isMcp = context.Request.Path.StartsWithSegments("/mcp");
         var remote = context.Connection.RemoteIpAddress;
         if (remote is not null && !IPAddress.IsLoopback(remote))
         {
@@ -32,7 +34,17 @@ public sealed class LocalRequestGuard(RequestDelegate next)
                 await Problems.Write(context, StatusCodes.Status403Forbidden, "foreign-origin", "Origine non autorisee.");
                 return;
             }
-            if (context.Request.Headers[CsrfHeader] != "1")
+            if (isMcp)
+            {
+                if (HttpMethods.IsPost(context.Request.Method)
+                    && !IsApplicationJson(context.Request.ContentType))
+                {
+                    await Problems.Write(context, StatusCodes.Status415UnsupportedMediaType,
+                        "unsupported-media-type", "Type de contenu non pris en charge.");
+                    return;
+                }
+            }
+            else if (context.Request.Headers[CsrfHeader] != "1")
             {
                 await Problems.Write(context, StatusCodes.Status403Forbidden, "missing-request-header", $"En-tete {CsrfHeader} requis.");
                 return;
@@ -50,4 +62,8 @@ public sealed class LocalRequestGuard(RequestDelegate next)
         && uri.Scheme == request.Scheme
         && AllowedHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase)
         && uri.Port == (request.Host.Port ?? (request.Scheme == "https" ? 443 : 80));
+
+    private static bool IsApplicationJson(string? contentType) =>
+        MediaTypeHeaderValue.TryParse(contentType, out var mediaType)
+        && mediaType.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase);
 }

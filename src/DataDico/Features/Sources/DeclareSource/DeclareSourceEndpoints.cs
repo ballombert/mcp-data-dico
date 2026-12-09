@@ -46,6 +46,9 @@ public static class DeclareSourceEndpoints
         var now = time.GetUtcNow();
         var source = new Source { CreatedAt = now, UpdatedAt = now };
         Apply(source, request!);
+        source.DescriptionStatus = string.IsNullOrWhiteSpace(source.Description)
+            ? DataDico.Shared.Catalog.Annotations.DescriptionStatus.Undocumented
+            : DataDico.Shared.Catalog.Annotations.DescriptionStatus.Documented;
         db.Sources.Add(source);
         await db.SaveChangesAsync(ct);
         return Results.Created($"/api/sources/{source.Id}", SourceResponse.From(source, 0, secrets));
@@ -53,7 +56,7 @@ public static class DeclareSourceEndpoints
 
     private static async Task<IResult> Update(Guid id, HttpContext ctx, CatalogDbContext db, ISecretResolver secrets, TimeProvider time, CancellationToken ct)
     {
-        var (request, error) = await ReadAsync(ctx, ct);
+        var (request, error) = await ReadAsync(ctx, ct, update: true);
         if (error is not null) return error;
         var source = await db.Sources.FirstOrDefaultAsync(s => s.Id == id, ct);
         if (source is null) return NotFound(ctx);
@@ -63,16 +66,17 @@ public static class DeclareSourceEndpoints
             return Problems.Result(ctx, StatusCodes.Status409Conflict, "engine-change-forbidden",
                 "Le moteur ne peut pas changer : des objets sont deja catalogues pour cette source.");
 
-        Apply(source, request);
+        Apply(source, request, update: true);
         source.UpdatedAt = time.GetUtcNow();
         await db.SaveChangesAsync(ct);
         return Results.Ok(SourceResponse.From(source, count, secrets));
     }
 
-    private static void Apply(Source s, SourceRequest r)
+    private static void Apply(Source s, SourceRequest r, bool update = false)
     {
         s.DisplayName = r.DisplayName!.Trim();
-        s.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description;
+        if (!update)
+            s.Description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
         s.Engine = r.Engine!;
         s.Host = Blank(r.Host);
         s.Port = r.Port;
@@ -85,7 +89,7 @@ public static class DeclareSourceEndpoints
 
     private static string? Blank(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
 
-    private static async Task<(SourceRequest?, IResult?)> ReadAsync(HttpContext ctx, CancellationToken ct)
+    private static async Task<(SourceRequest?, IResult?)> ReadAsync(HttpContext ctx, CancellationToken ct, bool update = false)
     {
         JsonObject? body;
         try
@@ -112,6 +116,7 @@ public static class DeclareSourceEndpoints
         {
             return (null, Problems.Result(ctx, 400, "validation-failed", "Types de champs invalides."));
         }
+        if (update) request!.Description = null;
         var issues = SourceRequestValidator.Validate(request!);
         return issues.Count > 0
             ? (null, Problems.Result(ctx, 400, "validation-failed", "Requete invalide.", issues))

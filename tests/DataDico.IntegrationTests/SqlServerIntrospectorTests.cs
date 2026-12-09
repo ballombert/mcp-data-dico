@@ -1,6 +1,8 @@
 using DataDico.IntegrationTests.Fixtures;
+using DataDico.Shared.Catalog;
 using DataDico.Shared.Introspection;
 using DataDico.Shared.Introspection.SqlServer;
+using DataDico.Shared.Sync;
 
 namespace DataDico.IntegrationTests;
 
@@ -114,6 +116,12 @@ public class SqlServerIntrospectorTests(SqlServerFixture db)
         Assert.False(result.Complete);
         Assert.Contains("completeness-not-proven:sales", result.Warnings);
         Assert.Equal("customer", Assert.Single(result.Objects).Name);
+        var document = ExtractionAssertions.Document("sqlserver", SqlServerFixture.Database, result.ServerVersion, result, ["sales"]);
+        var preview = ImportPlanner.Build(document, null,
+            [new CatalogObject { Schema = "sales", Name = "orders", Status = CatalogStatus.Active }], []).Diff;
+        Assert.False(preview.Retirement.Applied);
+        Assert.Equal(1, preview.Retirement.Conflicts);
+        Assert.DoesNotContain(preview.Items, item => item.Change == ChangeKinds.Retired);
     }
 
     [SqlServerFact]

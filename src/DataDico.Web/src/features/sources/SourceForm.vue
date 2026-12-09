@@ -64,8 +64,10 @@ async function submit() {
       <input id="encrypt" v-model="form.encrypt" type="checkbox" />
       <label><input v-model="form.trustServerCertificate" type="checkbox" /> faire confiance au certificat</label>
     </span>
-    <label for="description">Description</label>
-    <textarea id="description" v-model="form.description"></textarea>
+    <template v-if="!s">
+      <label for="description">Description</label>
+      <textarea id="description" v-model="form.description"></textarea>
+    </template>
     <span></span>
     <span>
       <button type="submit">Enregistrer</button>

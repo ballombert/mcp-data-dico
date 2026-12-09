@@ -1,6 +1,6 @@
 # ADR-0015 - Annotations versionnees, dictionnaire enrichi et plan d'import partage
 
-- Statut : Proposee
+- Statut : Acceptee
 - Date : 2026-12-07
 
 ## Contexte

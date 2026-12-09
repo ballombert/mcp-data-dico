@@ -5,6 +5,8 @@ import type { ConnectionTest, Source } from '../../api/types'
 import ConnectionTestResult from './ConnectionTestResult.vue'
 import ScopePicker from './ScopePicker.vue'
 import SourceForm from './SourceForm.vue'
+import AnnotationEditor from '../catalog/AnnotationEditor.vue'
+import ExportDictionaryButton from '../export/ExportDictionaryButton.vue'
 import { sourcesApi } from './sourcesApi'
 
 const sources = ref<Source[]>([])
@@ -13,6 +15,7 @@ const editing = ref<Source | 'new' | null>(null)
 const tests = ref<Record<string, ConnectionTest>>({})
 const testing = ref<string | null>(null)
 const scopeFor = ref<string | null>(null)
+const annotationFor = ref<string | null>(null)
 
 async function load() {
   try {
@@ -63,16 +66,19 @@ onMounted(load)
           <td>{{ s.lastImportedAt ? new Date(s.lastImportedAt).toLocaleString() : '-' }}</td>
           <td>
             <button @click="editing = s">Modifier</button>
+            <button @click="annotationFor = annotationFor === s.id ? null : s.id">Description</button>
+            <ExportDictionaryButton :source-id="s.id" />
             <template v-if="s.connectionStatus === 'configured'">
               <button :disabled="testing === s.id" @click="test(s)">Tester</button>
               <button @click="scopeFor = scopeFor === s.id ? null : s.id">Extraire...</button>
             </template>
           </td>
         </tr>
-        <tr v-if="tests[s.id] || scopeFor === s.id">
+        <tr v-if="tests[s.id] || scopeFor === s.id || annotationFor === s.id">
           <td colspan="6">
             <ConnectionTestResult v-if="tests[s.id]" :result="tests[s.id]" />
             <ScopePicker v-if="scopeFor === s.id" :source="s" />
+            <AnnotationEditor v-if="annotationFor === s.id" type="source" :id="s.id" @saved="load" />
           </td>
         </tr>
       </template>

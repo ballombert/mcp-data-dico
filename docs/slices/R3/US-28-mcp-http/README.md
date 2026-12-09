@@ -3,7 +3,7 @@
 | Champ | Valeur |
 |---|---|
 | Increment | R3 - Contexte MCP |
-| Statut | Spec prete |
+| Statut | En developpement |
 | Exigences | EF-01, EF-11. |
 | Dependances | [US-27](../../R3/US-27-mcp-get-tables-context/README.md) |
 | Slice code | [`src/DataDico/Features/Mcp/HttpTransport`](../../../../src/DataDico/Features/Mcp/HttpTransport/README.md) |

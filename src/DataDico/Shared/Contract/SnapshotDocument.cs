@@ -1,17 +1,24 @@
+using System.Text.Json.Serialization;
+
 namespace DataDico.Shared.Contract;
 
 public sealed class SnapshotDocument
 {
     public const string CurrentFormatVersion = "1.0";
     public const string TechnicalSnapshotKind = "technical-snapshot";
+    public const string EnrichedDictionaryKind = "enriched-dictionary";
 
     public string? FormatVersion { get; set; }
     public string? Kind { get; set; }
     public GeneratorInfo? Generator { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? ExportedAt { get; set; }
     public DateTimeOffset? ExtractedAt { get; set; }
     public SnapshotSource? Source { get; set; }
     public SnapshotScope? Scope { get; set; }
     public List<SnapshotObject>? Objects { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<DictionaryRelation>? Relations { get; set; }
 }
 
 public sealed class GeneratorInfo
@@ -27,6 +34,8 @@ public sealed class SnapshotSource
     public string? Engine { get; set; }
     public string? Database { get; set; }
     public string? ServerVersion { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SourceAnnotation? Annotation { get; set; }
 }
 
 public sealed class SnapshotScope
@@ -42,6 +51,10 @@ public sealed class SnapshotObject
     public string? Name { get; set; }
     public string? Kind { get; set; }
     public string? Comment { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Status { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ObjectAnnotation? Annotation { get; set; }
     public List<SnapshotColumn>? Columns { get; set; }
     public SnapshotKey? PrimaryKey { get; set; }
     public List<SnapshotKey>? UniqueConstraints { get; set; }
@@ -64,6 +77,10 @@ public sealed class SnapshotColumn
     public bool IsComputed { get; set; }
     public string? ComputedExpression { get; set; }
     public string? Comment { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Status { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ColumnAnnotation? Annotation { get; set; }
 }
 
 public sealed class SnapshotKey

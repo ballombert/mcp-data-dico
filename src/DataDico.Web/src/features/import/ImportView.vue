@@ -4,7 +4,10 @@ import { useRoute } from 'vue-router'
 import { ApiError, describe } from '../../api/client'
 import type { ApplyResult, Preview } from '../../api/types'
 import DiffTable from './DiffTable.vue'
+import ConflictsTable from './ConflictsTable.vue'
 import SourceResolution from './SourceResolution.vue'
+import RetirementSummary from '../sync/RetirementSummary.vue'
+import RenameMappingPanel from '../sync/RenameMappingPanel.vue'
 import { importApi, type Resolution } from './importApi'
 
 const route = useRoute()
@@ -15,6 +18,14 @@ const result = ref<ApplyResult | null>(null)
 const error = ref('')
 const issues = ref<ApiError['errors']>([])
 const busy = ref(false)
+const banner = ref('')
+const confirming = ref(false)
+const lastResolution = ref<Resolution>({})
+
+function replacementCount() {
+  const items = [...(preview.value?.annotations.items ?? []), ...(preview.value?.relations.items ?? [])]
+  return items.filter(item => (item as { choice?: string }).choice === 'replace').length
+}
 
 async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
   busy.value = true
@@ -31,6 +42,8 @@ async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
 }
 
 async function load(r: Resolution = {}) {
+  lastResolution.value = r
+  confirming.value = false
   result.value = null
   const p = await run(() =>
     operationId.value ? importApi.previewOperation(operationId.value, r) : importApi.previewFile(file.value!, r),
@@ -45,10 +58,22 @@ function pick(e: Event) {
 }
 
 async function apply() {
-  const r = await run(() => importApi.apply(preview.value!.previewId!))
-  if (r) {
+  try {
+    busy.value = true
+    error.value = ''
+    const r = await importApi.apply(preview.value!.previewId!, preview.value!.previewVersion)
     result.value = r
     preview.value = null
+    confirming.value = false
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'preview-stale') {
+      banner.value = 'Le catalogue a change depuis l\'apercu : verifiez de nouveau les conflits.'
+      await load(lastResolution.value)
+      return
+    }
+    error.value = describe(e)
+  } finally {
+    busy.value = false
   }
 }
 
@@ -73,9 +98,11 @@ onMounted(() => {
     {{ error }}
     <ul v-if="issues.length"><li v-for="i in issues" :key="i.path + i.code">{{ i.path }} : {{ i.message }}</li></ul>
   </div>
+  <p v-if="banner" class="error" data-test="stale-banner">{{ banner }}</p>
   <template v-if="preview">
     <p>
       <strong>{{ preview.document.sourceName }}</strong> ({{ preview.document.engine }}) -
+      type {{ preview.document.kind }} -
       schemas {{ preview.document.schemas.join(', ') }} - {{ preview.document.objectCount }} objet(s)
       <span v-if="!preview.document.complete" class="badge warn">incomplet : aucun retrait</span>
     </p>
@@ -83,8 +110,24 @@ onMounted(() => {
     <SourceResolution v-if="preview.status === 'source-resolution-required'" :preview="preview" @resolve="load" />
     <template v-else-if="preview.diff">
       <p>Cible : {{ preview.target?.displayName }} ({{ preview.target?.match }})</p>
-      <DiffTable :diff="preview.diff" />
-      <button :disabled="busy" data-test="apply" @click="apply">Appliquer</button>
+      <DiffTable :diff="preview.diff" :preview-id="preview.previewId!" />
+      <RetirementSummary :preview="preview" />
+      <RenameMappingPanel v-if="preview.document.kind === 'technical-snapshot'"
+        :preview="preview" @mapped="preview = $event" />
+      <ConflictsTable v-if="preview.annotations?.conflicts || preview.relations?.conflicts"
+        :preview-id="preview.previewId!" @resolved="p => preview = p" />
+      <p v-if="preview.document.kind === 'enriched-dictionary'">
+        Annotations : {{ preview.annotations?.added ?? 0 }} ajoutee(s),
+        {{ preview.annotations?.unchanged ?? 0 }} inchangee(s), {{ preview.annotations?.conflicts ?? 0 }} conflit(s).
+        Relations : {{ preview.relations?.added ?? 0 }} ajoutee(s),
+        {{ preview.relations?.unchanged ?? 0 }} inchangee(s), {{ preview.relations?.conflicts ?? 0 }} conflit(s).
+      </p>
+      <button v-if="!confirming" :disabled="busy" data-test="apply" @click="confirming = true">Appliquer</button>
+      <div v-else>
+        <p>Confirmer {{ replacementCount() }} remplacement(s) d'annotation ?</p>
+        <button :disabled="busy" data-test="confirm-apply" @click="apply">Confirmer l'application</button>
+        <button :disabled="busy" @click="confirming = false">Annuler</button>
+      </div>
       <button :disabled="busy" @click="discard">Abandonner</button>
     </template>
   </template>
@@ -92,6 +135,9 @@ onMounted(() => {
     Import {{ result.result === 'no-changes' ? 'sans changement' : 'applique' }} :
     {{ result.counts.added }} ajoute(s), {{ result.counts.modified }} modifie(s), {{ result.counts.retired }} retire(s),
     {{ result.counts.reactivated }} reactive(s).
+    {{ result.counts.renamed }} renomme(s).
+    {{ result.counts.relationsOrphaned }} relation(s) orpheline(s),
+    {{ result.counts.relationsRevalidated }} revalidee(s).
     <RouterLink :to="{ path: '/catalog', query: { sourceId: result.sourceId } }">Voir le catalogue</RouterLink>
   </p>
 </template>

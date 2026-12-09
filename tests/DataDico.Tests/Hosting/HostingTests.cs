@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using DataDico.Features.Hosting.Startup;
 using DataDico.Shared.Catalog;
+using DataDico.Tests.Support;
 using DataDico.Tests.Infrastructure;
 using Microsoft.Data.Sqlite;
 
@@ -33,9 +34,59 @@ public class CommandLineTests
     [InlineData("--port", "abc")]
     [InlineData("--port")]
     [InlineData("--bogus")]
-    [InlineData("mcp")]
+    [InlineData("unknown")]
     public void Invalid_arguments_throw(params string[] args) =>
         Assert.Throws<CommandLineException>(() => CommandLine.Parse(args));
+
+    [Fact]
+    public async Task Mcp_without_subcommand_exits_2_with_nothing_on_stdout()
+    {
+        var result = await DataDicoProcess.RunAsync(["mcp"]);
+        Assert.Equal(2, result.ExitCode);
+        Assert.Equal(string.Empty, result.StandardOutput);
+        Assert.Contains("Usage", result.StandardError);
+    }
+
+    [Fact]
+    public async Task Mcp_help_exits_0_and_writes_only_to_stderr()
+    {
+        var result = await DataDicoProcess.RunAsync(["mcp", "--help"]);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(string.Empty, result.StandardOutput);
+        Assert.Contains("mcp stdio", result.StandardError);
+    }
+
+    [Fact]
+    public async Task Mcp_stdio_rejects_port_option()
+    {
+        var result = await DataDicoProcess.RunAsync(["mcp", "stdio", "--port", "6000"]);
+        Assert.Equal(2, result.ExitCode);
+        Assert.Equal(string.Empty, result.StandardOutput);
+        Assert.Contains("Option inconnue", result.StandardError);
+    }
+
+    [Fact]
+    public async Task Mcp_stdio_uses_DATADICO_DATA_DIR()
+    {
+        var dataDir = Directory.CreateTempSubdirectory("datadico-mcp-env-").FullName;
+        try
+        {
+            var result = await DataDicoProcess.RunAsync(
+                ["mcp", "stdio"],
+                environment: new Dictionary<string, string?>
+                {
+                    [DataDirectory.EnvironmentVariable] = dataDir,
+                },
+                closeStandardInput: true);
+            Assert.Equal(0, result.ExitCode);
+            Assert.True(File.Exists(Path.Combine(dataDir, "catalog.db")));
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(dataDir, true);
+        }
+    }
 
     [Fact]
     public void Data_dir_precedence_is_cli_then_env()
@@ -66,7 +117,7 @@ public class StartupTests
         await using var app = await TestApp.StartAsync();
         var health = await app.Client.GetFromJsonAsync<JsonElement>("/api/health");
         Assert.Equal("ok", health.GetProperty("status").GetString());
-        Assert.EndsWith("_Initial", health.GetProperty("catalogSchemaVersion").GetString());
+        Assert.EndsWith("_R2RelationSignature", health.GetProperty("catalogSchemaVersion").GetString());
         Assert.True(File.Exists(Path.Combine(app.DataDir, "catalog.db")));
     }
 

@@ -20,7 +20,7 @@ public static class SourceRequestValidator
         }
 
         Length(r.DisplayName, "displayName", 1, 100, true);
-        if (r.Description is { Length: > 2000 }) issues.Add(new("description", "length", "2000 caracteres maximum."));
+        if (r.Description is { Length: > 4000 }) issues.Add(new("description", "length", "4000 caracteres maximum."));
         if (!Engines.IsValid(r.Engine)) issues.Add(new("engine", "invalid-value", "Moteur attendu : mysql ou sqlserver."));
         Length(r.Host, "host", 1, 255, false);
         if (r.Port is < 1 or > 65535) issues.Add(new("port", "range", "Port entre 1 et 65535."));

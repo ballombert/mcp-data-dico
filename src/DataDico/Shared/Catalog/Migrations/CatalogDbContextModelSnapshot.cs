@@ -17,11 +17,116 @@ namespace DataDico.Shared.Catalog.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("DataDico.Shared.Catalog.BusinessRelationColumnEntity", b =>
+                {
+                    b.Property<Guid>("RelationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("FromColumnId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ToColumnId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("RelationId", "Ordinal");
+
+                    b.HasIndex("FromColumnId");
+
+                    b.HasIndex("ToColumnId");
+
+                    b.ToTable("BusinessRelationColumns");
+                });
+
+            modelBuilder.Entity("DataDico.Shared.Catalog.BusinessRelationEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("FromObjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OrphanReasonsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("[]");
+
+                    b.Property<string>("Signature")
+                        .HasMaxLength(1400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ToObjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1L);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromObjectId");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("ToObjectId");
+
+                    b.HasIndex("SourceId", "Signature")
+                        .IsUnique();
+
+                    b.HasIndex("SourceId", "Status");
+
+                    b.ToTable("BusinessRelations");
+                });
+
             modelBuilder.Entity("DataDico.Shared.Catalog.CatalogColumn", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
+
+                    b.Property<long?>("AnnotatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("AnnotationVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1L);
 
                     b.Property<string>("ComputedExpression")
                         .HasColumnType("TEXT");
@@ -33,6 +138,23 @@ namespace DataDico.Shared.Catalog.Migrations
                     b.Property<string>("DefaultValue")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DescriptionStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("undocumented");
+
+                    b.Property<string>("EnumValuesJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("[]");
+
                     b.Property<bool>("IsComputed")
                         .HasColumnType("INTEGER");
 
@@ -41,6 +163,11 @@ namespace DataDico.Shared.Catalog.Migrations
 
                     b.Property<bool>("IsNullable")
                         .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsSensitive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<long?>("MaxLength")
                         .HasColumnType("INTEGER");
@@ -92,8 +219,32 @@ namespace DataDico.Shared.Catalog.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("AnnotatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("AnnotationVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1L);
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DescriptionStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("undocumented");
+
+                    b.Property<string>("Domain")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ForeignKeysJson")
                         .IsRequired()
@@ -102,6 +253,11 @@ namespace DataDico.Shared.Catalog.Migrations
                     b.Property<string>("IndexesJson")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsIgnored")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -144,6 +300,8 @@ namespace DataDico.Shared.Catalog.Migrations
 
                     b.HasIndex("Name");
 
+                    b.HasIndex("SourceId", "Domain");
+
                     b.HasIndex("SourceId", "Schema", "Name")
                         .IsUnique();
 
@@ -156,6 +314,15 @@ namespace DataDico.Shared.Catalog.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("AnnotatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("AnnotationVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1L);
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
@@ -163,8 +330,15 @@ namespace DataDico.Shared.Catalog.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Description")
-                        .HasMaxLength(2000)
+                        .HasMaxLength(4000)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("DescriptionStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("undocumented");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
@@ -245,6 +419,48 @@ namespace DataDico.Shared.Catalog.Migrations
                     b.ToTable("SourceAliases");
                 });
 
+            modelBuilder.Entity("DataDico.Shared.Catalog.BusinessRelationColumnEntity", b =>
+                {
+                    b.HasOne("DataDico.Shared.Catalog.CatalogColumn", null)
+                        .WithMany()
+                        .HasForeignKey("FromColumnId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DataDico.Shared.Catalog.BusinessRelationEntity", null)
+                        .WithMany("ColumnPairs")
+                        .HasForeignKey("RelationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DataDico.Shared.Catalog.CatalogColumn", null)
+                        .WithMany()
+                        .HasForeignKey("ToColumnId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DataDico.Shared.Catalog.BusinessRelationEntity", b =>
+                {
+                    b.HasOne("DataDico.Shared.Catalog.CatalogObject", null)
+                        .WithMany()
+                        .HasForeignKey("FromObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DataDico.Shared.Catalog.Source", null)
+                        .WithMany()
+                        .HasForeignKey("SourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DataDico.Shared.Catalog.CatalogObject", null)
+                        .WithMany()
+                        .HasForeignKey("ToObjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DataDico.Shared.Catalog.CatalogColumn", b =>
                 {
                     b.HasOne("DataDico.Shared.Catalog.CatalogObject", null)
@@ -272,6 +488,11 @@ namespace DataDico.Shared.Catalog.Migrations
                         .HasForeignKey("SourceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DataDico.Shared.Catalog.BusinessRelationEntity", b =>
+                {
+                    b.Navigation("ColumnPairs");
                 });
 
             modelBuilder.Entity("DataDico.Shared.Catalog.CatalogObject", b =>

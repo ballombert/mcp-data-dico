@@ -106,6 +106,28 @@ public class DeclareSourceTests
         Assert.Equal(1, app.Db(db => db.Sources.Count(s => s.Key == key)));
     }
 
+    [Fact]
+    public async Task Put_ignores_description_since_R2()
+    {
+        await using var app = await TestApp.StartAsync();
+        var created = await app.CreateSourceAsync();
+        var id = created.GetProperty("id").GetGuid();
+        var annotated = await app.Client.SendAsync(new HttpRequestMessage(HttpMethod.Put, $"/api/catalog/sources/{id}/annotation")
+        {
+            Content = JsonContent.Create(new { descriptionStatus = "documented", description = "Annotation R2" }),
+            Headers = { IfMatch = { new System.Net.Http.Headers.EntityTagHeaderValue("\"1\"") } },
+        });
+        Assert.Equal(HttpStatusCode.OK, annotated.StatusCode);
+        var update = await app.Client.PutAsync($"/api/sources/{id}", TestApp.JsonBody(new
+        {
+            displayName = "CRM", engine = "mysql", database = "crm", description = new string('x', 4001),
+        }));
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var body = await update.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Annotation R2", body.GetProperty("description").GetString());
+        Assert.Equal("documented", body.GetProperty("descriptionStatus").GetString());
+    }
+
     [Theory]
     [InlineData(0, true)]
     [InlineData(1, false)]
@@ -152,8 +174,8 @@ public class DeclareSourceTests
     }
 
     [Theory]
-    [InlineData(2000, false)]
-    [InlineData(2001, true)]
+    [InlineData(4000, false)]
+    [InlineData(4001, true)]
     public void Validator_checks_description_length(int length, bool invalid)
     {
         var request = new SourceRequest { DisplayName = "CRM", Engine = "mysql", Description = new string('a', length) };

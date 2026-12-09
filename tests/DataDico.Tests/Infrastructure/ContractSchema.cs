@@ -18,9 +18,17 @@ public static class ContractSchema
 
     private static readonly Lazy<JsonSchema> Schema = new(() =>
         JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsDir, "datadico-snapshot-1.0.schema.json"))));
+    private static readonly Lazy<JsonSchema> EnrichedSchema = new(() =>
+        JsonSchema.FromText(File.ReadAllText(Path.Combine(ContractsDir, "datadico-1.1.schema.json"))));
 
-    public static EvaluationResults Evaluate(string json) =>
-        Schema.Value.Evaluate(System.Text.Json.JsonDocument.Parse(json).RootElement, new EvaluationOptions { OutputFormat = OutputFormat.List, RequireFormatValidation = true });
+    public static EvaluationResults Evaluate(string json)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var enriched = doc.RootElement.TryGetProperty("kind", out var kind) &&
+                       kind.GetString() == "enriched-dictionary";
+        return (enriched ? EnrichedSchema.Value : Schema.Value).Evaluate(doc.RootElement,
+            new EvaluationOptions { OutputFormat = OutputFormat.List, RequireFormatValidation = true });
+    }
 
     public static void AssertValid(string json)
     {

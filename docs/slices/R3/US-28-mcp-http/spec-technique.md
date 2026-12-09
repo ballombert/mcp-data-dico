@@ -5,11 +5,9 @@
 | Story | [US-28](./us.md) |
 | Increment | R3 |
 | Statut | Prete |
-| ADR | 0002, 0007, 0009, 0016 (Proposee) |
+| ADR | 0002, 0007, 0009, 0016 (Acceptee) |
 | Architecture commune | [ARCHITECTURE-R3](../ARCHITECTURE-R3.md) |
 | Slice code | `src/DataDico/Features/Mcp/HttpTransport` |
-
-Prerequis : acceptation de l'[ADR-0016](../../../adr/0016-protection-endpoint-mcp-http.md) (regle de garde locale propre a `/mcp`). Sans elle, l'ADR-0009 imposerait `X-DataDico-Request` que les clients MCP n'envoient pas.
 
 ## Fichiers
 
@@ -90,6 +88,3 @@ Catalogue commun aux tests de parite : celui de US-27 + 120 objets `dd_bulk` de 
 
 Mode avec sessions (notifications non sollicitees, reprise), SSE herite, CORS, authentification, exposition reseau, outils MCP en ecriture.
 
-## Questions ouvertes
-
-- ADR-0016 a accepter avant developpement.

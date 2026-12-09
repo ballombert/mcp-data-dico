@@ -3,7 +3,8 @@
 | Champ | Valeur |
 |---|---|
 | Increment | R4 - Analyse SQL |
-| Statut | Spec prete |
+| Statut | Bloquee |
+| Blocage | R3 doit etre Terminee ; ADR-0011 doit etre acceptee. |
 | Exigences | EF-02, EF-13. |
 | Dependances | [US-29](../../R4/US-29-valider-requete/README.md) |
 | Slice code | [`src/DataDico/Features/Analysis/PlanSettings`](../../../../src/DataDico/Features/Analysis/PlanSettings/README.md) |

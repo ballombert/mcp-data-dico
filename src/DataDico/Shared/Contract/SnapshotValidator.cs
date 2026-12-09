@@ -4,7 +4,7 @@ public sealed record ValidationIssue(string Path, string Code, string Message);
 
 public sealed class SnapshotValidator(SnapshotLimits limits)
 {
-    private const int MaxNameLength = 256;
+    private const int MaxNameLength = 300;
 
     public IReadOnlyList<ValidationIssue> Validate(SnapshotDocument doc)
     {
@@ -16,8 +16,17 @@ public sealed class SnapshotValidator(SnapshotLimits limits)
         else if (!TryParseVersion(doc.FormatVersion, out var major) || major != 1)
             Add("formatVersion", "unsupported-format-version", $"Version de format '{doc.FormatVersion}' non prise en charge (1.x attendue).");
 
-        if (doc.Kind != SnapshotDocument.TechnicalSnapshotKind)
+        var enriched = doc.Kind == SnapshotDocument.EnrichedDictionaryKind;
+        if (doc.Kind != SnapshotDocument.TechnicalSnapshotKind && !enriched)
             Add("kind", "unsupported-kind", $"Type de document '{doc.Kind}' non pris en charge.");
+        if (enriched && (!TryParseVersion(doc.FormatVersion ?? "", out var enrichedMajor, out var enrichedMinor)
+                         || enrichedMajor != 1 || enrichedMinor < 1))
+            Add("kind", "unsupported-kind", "Le type enriched-dictionary exige le format 1.1 ou superieur.");
+        if (doc.Kind == SnapshotDocument.TechnicalSnapshotKind &&
+            (doc.ExportedAt is not null || doc.Relations is not null || doc.Source?.Annotation is not null ||
+            doc.Objects?.Any(o => o is not null && (o.Status is not null || o.Annotation is not null ||
+                                 o.Columns?.Any(c => c is not null && (c.Status is not null || c.Annotation is not null)) == true)) == true))
+            Add("$", "status-not-allowed", "Les champs d'enrichissement sont interdits dans technical-snapshot.");
 
         if (doc.Source is null)
             Add("source", "missing-field", "Source absente.");
@@ -29,10 +38,11 @@ public sealed class SnapshotValidator(SnapshotLimits limits)
                 Add("source.displayName", "invalid-value", "Libelle de source absent ou trop long.");
             if (!Engines.IsValid(doc.Source.Engine))
                 Add("source.engine", "invalid-value", "Moteur non pris en charge.");
+            if (enriched) ValidateAnnotation(doc.Source.Annotation, "source.annotation", false, Add);
         }
 
         var scopeSchemas = new HashSet<string>(StringComparer.Ordinal);
-        if (doc.Scope?.Schemas is not { Count: > 0 } schemas)
+        if (doc.Scope?.Schemas is not { } schemas || (!enriched && schemas.Count == 0))
             Add("scope.schemas", "missing-field", "Perimetre absent.");
         else
             for (var i = 0; i < schemas.Count; i++)
@@ -67,12 +77,18 @@ public sealed class SnapshotValidator(SnapshotLimits limits)
             }
             if (!objectKeys.Add((o.Schema, o.Name)))
                 Add(p, "duplicate-object", $"Objet en double : {o.Schema}.{o.Name}.");
+            if (enriched && o.Status is not (null or "active" or "retired"))
+                Add($"{p}.status", "invalid-value", "Statut d'objet invalide.");
             if (scopeSchemas.Count > 0 && !scopeSchemas.Contains(o.Schema))
                 Add($"{p}.schema", "object-outside-scope", $"Schema '{o.Schema}' hors perimetre.");
             if (!ObjectKinds.IsValid(o.Kind))
                 Add($"{p}.kind", "invalid-value", "Type d'objet invalide (table ou view).");
-            ValidateColumns(o, p, Add);
+            if (enriched)
+                ValidateAnnotation(o.Annotation, $"{p}.annotation", false, Add);
+            ValidateColumns(o, p, Add, enriched);
         }
+
+        if (enriched) ValidateRelations(doc, objectKeys, Add);
 
         for (var i = 0; i < doc.Objects.Count; i++)
         {
@@ -88,7 +104,7 @@ public sealed class SnapshotValidator(SnapshotLimits limits)
         return issues;
     }
 
-    private void ValidateColumns(SnapshotObject o, string p, Action<string, string, string> add)
+    private void ValidateColumns(SnapshotObject o, string p, Action<string, string, string> add, bool enriched)
     {
         if (o.Columns is not { Count: > 0 })
         {
@@ -117,6 +133,9 @@ public sealed class SnapshotValidator(SnapshotLimits limits)
                 add($"{cp}.ordinal", "invalid-value", "Position de colonne invalide ou en double.");
             if (string.IsNullOrEmpty(col.DataType) || string.IsNullOrEmpty(col.NativeType))
                 add(cp, "missing-field", "Type de colonne absent.");
+            if (enriched && col.Status is not (null or "active" or "retired"))
+                add($"{cp}.status", "invalid-value", "Statut de colonne invalide.");
+            if (enriched) ValidateAnnotation(col.Annotation, $"{cp}.annotation", true, add);
         }
 
         void CheckRefs(IEnumerable<string>? cols, string path)
@@ -153,6 +172,98 @@ public sealed class SnapshotValidator(SnapshotLimits limits)
         }
     }
 
+    private void ValidateRelations(SnapshotDocument doc, HashSet<(string, string)> objects,
+        Action<string, string, string> add)
+    {
+        if (doc.Relations is null) { add("relations", "missing-field", "Liste de relations absente."); return; }
+        if (doc.Relations.Count > limits.MaxRelations)
+        {
+            add("relations", "too-many-relations", $"Plus de {limits.MaxRelations} relations.");
+            return;
+        }
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < doc.Relations.Count; i++)
+        {
+            var r = doc.Relations[i];
+            var p = $"relations[{i}]";
+            if (r is null) { add(p, "invalid-value", "Relation null."); continue; }
+            if (string.IsNullOrWhiteSpace(r.Key) || !keys.Add(r.Key))
+                add($"{p}.key", "duplicate-relation-key", "Cle de relation absente ou en double.");
+            if (r.Status is not (null or "valid" or "orphaned"))
+                add($"{p}.status", "invalid-value", "Statut de relation invalide.");
+            if (string.IsNullOrWhiteSpace(r.Description) || r.Description.Length > 2000)
+                add($"{p}.description", "invalid-value", "Description de relation absente ou trop longue.");
+            if (r.Name?.Length > 100) add($"{p}.name", "invalid-value", "Nom de relation trop long.");
+            var from = r.From is not null ? (r.From.Schema, r.From.Name) : (null, null);
+            var to = r.To is not null ? (r.To.Schema, r.To.Name) : (null, null);
+            var fromOk = from.Item1 is not null && from.Item2 is not null && objects.Contains((from.Item1, from.Item2));
+            var toOk = to.Item1 is not null && to.Item2 is not null && objects.Contains((to.Item1, to.Item2));
+            if (!fromOk || !toOk) add(p, "dangling-relation-reference", "Objet de relation absent du document.");
+            if (r.ColumnPairs is not { Count: > 0 } pairs)
+            {
+                add($"{p}.columnPairs", "relation-pair-incomplete", "Au moins une paire est requise.");
+                continue;
+            }
+            if (pairs.Count > limits.MaxRelationPairs)
+                add($"{p}.columnPairs", "too-many-pairs", $"Plus de {limits.MaxRelationPairs} paires.");
+            for (var j = 0; j < pairs.Count; j++)
+            {
+                var pair = pairs[j];
+                if (pair is null)
+                {
+                    add($"{p}.columnPairs[{j}]", "invalid-value", "Paire null.");
+                    continue;
+                }
+                if (string.IsNullOrEmpty(pair.From) || string.IsNullOrEmpty(pair.To))
+                    add($"{p}.columnPairs[{j}]", "relation-pair-incomplete", "Paire incomplete.");
+                if (fromOk && !ColumnExists(doc, from.Item1!, from.Item2!, pair.From))
+                    add($"{p}.columnPairs[{j}].from", "relation-column-not-in-object", "Colonne absente de l'objet from.");
+                if (toOk && !ColumnExists(doc, to.Item1!, to.Item2!, pair.To))
+                    add($"{p}.columnPairs[{j}].to", "relation-column-not-in-object", "Colonne absente de l'objet to.");
+            }
+        }
+    }
+
+    private static bool ColumnExists(SnapshotDocument doc, string schema, string name, string? column) =>
+        column is not null && doc.Objects!.FirstOrDefault(o => o.Schema == schema && o.Name == name)?
+            .Columns?.Any(c => c.Name == column) == true;
+
+    private void ValidateAnnotation(SourceAnnotation? a, string path, bool column,
+        Action<string, string, string> add)
+    {
+        if (a is null) return;
+        var trimmedDescription = a.Description?.Trim();
+        if (a.DescriptionStatus is not ("undocumented" or "documented" or "cleared")
+            || a.DescriptionStatus == "documented" &&
+                (string.IsNullOrWhiteSpace(trimmedDescription) || trimmedDescription.Length > 4000)
+            || a.DescriptionStatus != "documented" && a.Description is not null)
+            add(path, "invalid-annotation", "Annotation de description invalide.");
+        if (a is ObjectAnnotation obj && obj.Domain?.Trim().Length > 100)
+            add($"{path}.domain", "invalid-annotation", "Domaine trop long.");
+        if (a is ColumnAnnotation c)
+        {
+            if (c.EnumValues is null)
+            {
+                add($"{path}.enumValues", "invalid-annotation", "Liste d'enumerations absente.");
+                return;
+            }
+            if (c.EnumValues.Count > limits.MaxEnumValues)
+                add($"{path}.enumValues", "too-many-enum-values", $"Plus de {limits.MaxEnumValues} valeurs.");
+            var values = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (value, i) in c.EnumValues.Select((x, i) => (x, i)))
+            {
+                if (value is null)
+                {
+                    add($"{path}.enumValues[{i}]", "invalid-value", "Enumeration null.");
+                    continue;
+                }
+                if (string.IsNullOrEmpty(value.Value) || value.Value.Length > 200 ||
+                    string.IsNullOrWhiteSpace(value.Label) || value.Label.Trim().Length > 500 || !values.Add(value.Value))
+                    add($"{path}.enumValues[{i}]", "duplicate-enum-value", "Valeur d'enumeration invalide ou en double.");
+            }
+        }
+    }
+
     private static void ReportNullItems(List<SnapshotObject> objects, Action<string, string, string> add)
     {
         static void Check<T>(IEnumerable<T?>? items, string path, Action<string, string, string> add)
@@ -185,13 +296,19 @@ public sealed class SnapshotValidator(SnapshotLimits limits)
             Check(o.Indexes, $"{p}.indexes", add);
             foreach (var (ix, j) in (o.Indexes ?? []).Select((x, j) => (x, j)))
                 Check(ix?.Columns, $"{p}.indexes[{j}].columns", add);
+            foreach (var (column, j) in (o.Columns ?? []).Select((x, j) => (x, j)))
+                if (column?.Annotation is ColumnAnnotation columnAnnotation)
+                    Check(columnAnnotation.EnumValues, $"{p}.columns[{j}].annotation.enumValues", add);
         }
     }
 
-    private static bool TryParseVersion(string v, out int major)
+    private static bool TryParseVersion(string v, out int major, out int minor)
     {
         major = 0;
+        minor = 0;
         var parts = v.Split('.');
-        return parts.Length == 2 && int.TryParse(parts[0], out major) && int.TryParse(parts[1], out _);
+        return parts.Length == 2 && int.TryParse(parts[0], out major) && int.TryParse(parts[1], out minor);
     }
+
+    private static bool TryParseVersion(string v, out int major) => TryParseVersion(v, out major, out _);
 }

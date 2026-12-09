@@ -1,6 +1,6 @@
 # ADR-0017 - Parseur MySQL pour l'analyse SQL
 
-- Statut : Proposee (a accepter avec ADR-0011 avant le passage de R4 en developpement)
+- Statut : Acceptee
 - Date : 2026-12-07
 - Complete : [ADR-0011](./0011-analyse-sql-et-plans-estimes.md) (point "parseur MySQL a selectionner")
 

@@ -3,10 +3,12 @@
 | Champ | Valeur |
 |---|---|
 | Increment | R3 - Contexte MCP |
-| Statut | Spec prete |
+| Statut | Terminee |
 | Exigences | EF-10. |
 | Dependances | [US-25](../../R3/US-25-mcp-list-datasources/README.md) |
 | Slice code | [`src/DataDico/Features/Mcp/SearchTables`](../../../../src/DataDico/Features/Mcp/SearchTables/README.md) |
+| Terminee le | 2026-12-08 |
+| Rapport de revue | [Approuvee](./revue.md) |
 
 ## Documents
 

@@ -3,10 +3,12 @@
 | Champ | Valeur |
 |---|---|
 | Increment | R3 - Contexte MCP |
-| Statut | Spec prete |
+| Statut | Terminee |
 | Exigences | EF-01, EF-11. |
 | Dependances | [US-01](../../R1/US-01-executable-autonome/README.md) |
 | Slice code | [`src/DataDico/Features/Mcp/StdioHost`](../../../../src/DataDico/Features/Mcp/StdioHost/README.md) |
+| Terminee le | 2026-12-08 |
+| Rapport de revue | [Approuvee](./revue.md) |
 
 ## Documents
 

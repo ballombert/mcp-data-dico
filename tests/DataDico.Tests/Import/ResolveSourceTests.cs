@@ -45,11 +45,13 @@ public class ReimportTests
     }
 
     [Fact]
-    public async Task Undocumented_filter_lists_objects_without_comment()
+    public async Task Undocumented_filter_lists_objects_without_human_annotation()
     {
         await using var app = await TestApp.StartAsync();
         await app.ImportAsync(TestData.Snapshot("k", "dd_sales"));
         var result = await app.Client.GetFromJsonAsync<JsonElement>("/api/catalog/search?filter=undocumented");
-        Assert.Equal("orders", Assert.Single(result.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
+        Assert.Equal(2, result.GetProperty("total").GetInt32());
+        Assert.All(result.GetProperty("items").EnumerateArray(), x =>
+            Assert.Equal("undocumented", x.GetProperty("descriptionStatus").GetString()));
     }
 }

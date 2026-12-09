@@ -1,3 +1,5 @@
+using DataDico.Shared.Catalog.Annotations;
+
 namespace DataDico.Shared.Catalog;
 
 public sealed class Source
@@ -6,6 +8,9 @@ public sealed class Source
     public string Key { get; set; } = Guid.NewGuid().ToString("N");
     public string DisplayName { get; set; } = "";
     public string? Description { get; set; }
+    public string DescriptionStatus { get; set; } = Annotations.DescriptionStatus.Undocumented;
+    public long AnnotationVersion { get; set; } = 1;
+    public DateTimeOffset? AnnotatedAt { get; set; }
     public string Engine { get; set; } = "";
     public string? Host { get; set; }
     public int? Port { get; set; }
@@ -47,6 +52,12 @@ public sealed class CatalogObject
     public string Name { get; set; } = "";
     public string Kind { get; set; } = "";
     public string? NativeComment { get; set; }
+    public string? Description { get; set; }
+    public string DescriptionStatus { get; set; } = Annotations.DescriptionStatus.Undocumented;
+    public string? Domain { get; set; }
+    public bool IsIgnored { get; set; }
+    public long AnnotationVersion { get; set; } = 1;
+    public DateTimeOffset? AnnotatedAt { get; set; }
     public string Status { get; set; } = CatalogStatus.Active;
     public DateTimeOffset? RetiredAt { get; set; }
     public string? PrimaryKeyJson { get; set; }
@@ -75,6 +86,18 @@ public sealed class CatalogColumn
     public bool IsComputed { get; set; }
     public string? ComputedExpression { get; set; }
     public string? NativeComment { get; set; }
+    public string? Description { get; set; }
+    public string DescriptionStatus { get; set; } = Annotations.DescriptionStatus.Undocumented;
+    public bool IsSensitive { get; set; }
+    public string EnumValuesJson { get; set; } = "[]";
+    public long AnnotationVersion { get; set; } = 1;
+    public DateTimeOffset? AnnotatedAt { get; set; }
     public string Status { get; set; } = CatalogStatus.Active;
     public DateTimeOffset? RetiredAt { get; set; }
+
+    public List<EnumValue> EnumValues
+    {
+        get => DataDico.Shared.Contract.SnapshotJson.FromCanonical<List<EnumValue>>(EnumValuesJson) ?? [];
+        set => EnumValuesJson = DataDico.Shared.Contract.SnapshotJson.ToCanonical(value);
+    }
 }

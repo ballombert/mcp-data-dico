@@ -67,11 +67,11 @@ Erreurs d'outil : `invalid-argument` (`limit` hors bornes), `invalid-cursor`, `c
 
 ## Regles / Algorithme
 
-1. Valider `limit` ; decoder `cursor` (`McpCursor.Decode(cursor, tool: "list_datasources", filtersHash: <empreinte vide>)`), cle = `[displayName, key]`.
+1. Valider `limit` ; decoder `cursor` (`McpCursor.Decode(cursor, tool: "list_datasources", filtersHash: <empreinte vide>)`), checkpoint = `[sourceId, empreinte(displayName, key)]`. Relire la cle courante par `sourceId` et rejeter le curseur si l'empreinte differe.
 2. Transaction de lecture courte (`CatalogTransactions.BeginReadAsync`).
 3. Requete keyset : sources triees par `DisplayName` (ordinal) puis `Key` ; `WHERE (DisplayName, Key) > (curseur)` ; `Take(limit + 1)` pour determiner `hasMore`.
 4. Pour les sources de la page seulement : agregats `COUNT` des objets visibles par source et noms de schemas distincts (une requete groupee `SourceId, Schema` limitee aux `SourceId` de la page). Les colonnes et contraintes ne sont jamais chargees.
-5. `total` = nombre total de sources ; `nextCursor` = curseur de la derniere ligne si `hasMore`, sinon `null`.
+5. `total` = nombre total de sources ; `nextCursor` = point de reprise compact de la derniere ligne si `hasMore`, sinon `null`.
 6. Projection vers le DTO de liste blanche (aucune entite serialisee).
 
 Une source sans objet visible (tous ignores/retires, ou jamais importee) reste listee avec `objectCount: 0` : elle est decouvrable.
