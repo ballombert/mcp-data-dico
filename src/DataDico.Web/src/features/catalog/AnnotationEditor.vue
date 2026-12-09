@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError, describe } from '../../api/client'
 import type { DescriptionAnnotation, ObjectAnnotation } from '../../api/types'
 import { annotationsApi, type AnnotationType } from './annotationsApi'
+import { domainsApi, type Domain } from '../domains/domainsApi'
 
 const props = defineProps<{
   type: Extract<AnnotationType, 'source' | 'object'>
@@ -17,7 +18,18 @@ const etag = ref('')
 const error = ref('')
 const conflictVersion = ref<number>()
 const saving = ref(false)
+const domains = ref<Domain[]>([])
+const selectedDomainIds = ref<string[]>([])
 const isObject = computed(() => props.type === 'object')
+const allDomains = computed(() => {
+  const rows: Domain[] = []
+  const visit = (domain: Domain) => {
+    rows.push(domain)
+    domain.children.forEach(visit)
+  }
+  domains.value.forEach(visit)
+  return rows
+})
 const statusLabel = computed(() => ({
   undocumented: 'À documenter',
   documented: 'Documentée',
@@ -33,6 +45,7 @@ async function load() {
   error.value = ''
   conflictVersion.value = undefined
   try {
+    domains.value = await domainsApi.list()
     const response = await annotationsApi.get<DescriptionAnnotation | ObjectAnnotation>(props.type, props.id)
     etag.value = response.etag ?? ''
     form.descriptionStatus = response.data.annotation.descriptionStatus
@@ -40,6 +53,7 @@ async function load() {
     if ('domain' in response.data.annotation) {
       form.domain = response.data.annotation.domain ?? ''
       form.isIgnored = response.data.annotation.isIgnored
+      selectedDomainIds.value = await domainsApi.objectDomains(Number(props.id))
     }
   } catch (e) {
     error.value = describe(e)
@@ -73,6 +87,10 @@ async function save() {
       : common
     const response = await annotationsApi.put(props.type, props.id, annotation, etag.value)
     etag.value = response.etag ?? ''
+    if (isObject.value) {
+      const nextVersion = Number((response.etag ?? '').replaceAll('"', ''))
+      await domainsApi.assignObject(selectedDomainIds.value, Number(props.id), nextVersion)
+    }
     emit('saved')
   } catch (e) {
     if (e instanceof ApiError && e.status === 409) conflictVersion.value = e.currentVersion
@@ -121,13 +139,16 @@ onMounted(load)
       />
 
       <div v-if="isObject" class="annotation-card__metadata">
-        <v-text-field
-          v-model="form.domain"
-          hint="Ex. : Finance, Ventes ou Ressources humaines"
-          label="Domaine métier"
-          maxlength="100"
+        <v-select
+          v-model="selectedDomainIds"
+          :items="allDomains"
+          item-title="name"
+          item-value="id"
+          chips
+          multiple
+          hint="Sélectionnez un ou plusieurs domaines"
+          label="Domaines métier"
           persistent-hint
-          prepend-inner-icon="mdi-shape-outline"
           variant="outlined"
           density="comfortable"
         />

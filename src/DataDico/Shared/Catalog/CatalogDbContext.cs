@@ -77,6 +77,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             e.HasIndex(x => new { x.ParentId, x.Name }).IsUnique();
             e.Property(x => x.Key).HasMaxLength(32);
             e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(4000);
             e.Property(x => x.Icon).HasMaxLength(100).IsRequired();
             e.Property(x => x.Color).HasMaxLength(7).IsRequired();
             e.Property(x => x.Version).HasDefaultValue(1L).IsConcurrencyToken();

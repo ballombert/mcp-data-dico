@@ -1,0 +1,23 @@
+@baseUrl = http://localhost:5178
+
+### Exporter les definitions de domaines
+GET {{baseUrl}}/api/domains/export
+
+### Importer des definitions de domaines
+POST {{baseUrl}}/api/domains/import
+Content-Type: application/json
+X-DataDico-Request: 1
+
+{
+  "formatVersion": "1.0",
+  "domains": [
+    {
+      "key": "4c3b2b9344a94f918d37d3fd8d703602",
+      "name": "Finance",
+      "description": "Donnees financieres",
+      "icon": "mdi-bank",
+      "color": "#226B66",
+      "parentKey": null
+    }
+  ]
+}

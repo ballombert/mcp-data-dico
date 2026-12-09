@@ -69,6 +69,31 @@ public sealed class CatalogObject
     public List<CatalogColumn> Columns { get; set; } = [];
 }
 
+public sealed class CatalogDomain
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Key { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public string Icon { get; set; } = "mdi-folder-outline";
+    public string Color { get; set; } = "#226B66";
+    public Guid? ParentId { get; set; }
+    public CatalogDomain? Parent { get; set; }
+    public List<CatalogDomain> Children { get; set; } = [];
+    public long Version { get; set; } = 1;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class CatalogObjectDomain
+{
+    public long ObjectId { get; set; }
+    public CatalogObject? Object { get; set; }
+    public Guid DomainId { get; set; }
+    public CatalogDomain? Domain { get; set; }
+    public long CreatedAtTicks { get; set; }
+}
+
 public sealed class CatalogColumn
 {
     public long Id { get; set; }

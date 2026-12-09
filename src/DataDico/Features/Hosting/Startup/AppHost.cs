@@ -1,5 +1,6 @@
 using DataDico.Features.Catalog.Annotate;
 using DataDico.Features.Catalog.BrowseCatalog;
+using DataDico.Features.Catalog.Domains;
 using DataDico.Features.Extraction.ExportSnapshot;
 using DataDico.Features.Extraction.ExtractSchema;
 using DataDico.Features.Export.ExportDictionary;
@@ -81,6 +82,8 @@ public static class AppHost
         s.AddScoped<ExportDictionaryHandler>();
         s.AddScoped<SchemaDriftHandler>();
         s.AddScoped<RenameMappingHandler>();
+        s.AddScoped<DomainsHandler>();
+        s.AddScoped<DomainExchange>();
         s.AddDataDicoMcpHttp();
 
         s.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
@@ -116,6 +119,7 @@ public static class AppHost
         app.MapExportDictionary();
         app.MapSchemaDrift();
         app.MapRenameMapping();
+        app.MapDomains();
         app.MapApiNotFound();
         app.MapDataDicoMcp();
         app.MapEmbeddedUiFallback();

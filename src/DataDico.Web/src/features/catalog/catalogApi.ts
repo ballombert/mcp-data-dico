@@ -9,6 +9,7 @@ export interface SearchParams {
   kind?: string
   filter?: 'all' | 'undocumented' | 'cleared' | 'retired' | 'ignored'
   domain?: string
+  includeDomainDescendants?: boolean
   sort?: 'object' | 'source' | 'kind' | 'columns'
   direction?: 'asc' | 'desc'
   page?: number

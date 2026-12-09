@@ -230,33 +230,36 @@ onMounted(load)
         <span>{{ column.title }} <v-icon v-if="isSorted(column)" :icon="getSortIcon(column)" aria-hidden="true" size="small" /></span>
       </div>
     </template>
-    <template #item="{ item }">
-      <tr>
-        <td>{{ item.displayName }}<br /><small>{{ item.key }}</small></td>
-        <td>{{ item.engine }}</td>
-        <td>
-          <span class="badge" :class="{ warn: item.connectionStatus !== 'configured' }">{{ item.connectionStatus === 'configured' ? 'configuree' : 'non configuree' }}</span>
-          <span v-if="item.connectionStatus === 'configured' && !item.secretAvailable" class="badge warn">secret absent</span>
-        </td>
-        <td>{{ item.objectCount }}</td>
-        <td>{{ item.lastImportedAt ? new Date(item.lastImportedAt).toLocaleString() : '-' }}</td>
-        <td>
-          <v-btn size="small" variant="text" @click="editing = item">Modifier</v-btn>
-          <v-btn size="small" variant="text" @click="annotationFor = annotationFor === item.id ? null : item.id">Description</v-btn>
-          <ExportDictionaryButton :source-id="item.id" />
-          <template v-if="item.connectionStatus === 'configured'">
-            <v-btn :disabled="testing === item.id" size="small" variant="text" @click="test(item)">Tester</v-btn>
-            <v-btn size="small" variant="text" @click="scopeFor = scopeFor === item.id ? null : item.id">Extraire...</v-btn>
-          </template>
-        </td>
-      </tr>
-      <tr v-if="tests[item.id] || scopeFor === item.id || annotationFor === item.id">
-        <td colspan="6">
-          <ConnectionTestResult v-if="tests[item.id]" :result="tests[item.id]" />
-          <ScopePicker v-if="scopeFor === item.id" :source="item" />
-          <AnnotationEditor v-if="annotationFor === item.id" type="source" :id="item.id" @saved="load" />
-        </td>
-      </tr>
+    <template #body="{ items }">
+      <template v-for="item in items" :key="item.id">
+        <tr>
+          <td>{{ item.displayName }}<br /><small>{{ item.key }}</small></td>
+          <td>{{ item.engine }}</td>
+          <td>
+            <span class="badge" :class="{ warn: item.connectionStatus !== 'configured' }">{{ item.connectionStatus === 'configured' ? 'configuree' : 'non configuree' }}</span>
+            <span v-if="item.connectionStatus === 'configured' && !item.secretAvailable" class="badge warn">secret absent</span>
+          </td>
+          <td>{{ item.objectCount }}</td>
+          <td>{{ item.lastImportedAt ? new Date(item.lastImportedAt).toLocaleString() : '-' }}</td>
+          <td>
+            <v-btn size="small" variant="text" @click="editing = item">Modifier</v-btn>
+            <v-btn size="small" variant="text" @click="annotationFor = annotationFor === item.id ? null : item.id">Description</v-btn>
+            <ExportDictionaryButton :source-id="item.id" />
+            <template v-if="item.connectionStatus === 'configured'">
+              <v-btn :disabled="testing === item.id" size="small" variant="text" @click="test(item)">Tester</v-btn>
+              <v-btn size="small" variant="text" @click="scopeFor = scopeFor === item.id ? null : item.id">Extraire...</v-btn>
+            </template>
+          </td>
+        </tr>
+        <tr v-if="tests[item.id] || scopeFor === item.id || annotationFor === item.id">
+          <td colspan="6">
+            <ConnectionTestResult v-if="tests[item.id]" :result="tests[item.id]" />
+            <ScopePicker v-if="scopeFor === item.id" :source="item" />
+            <AnnotationEditor v-if="annotationFor === item.id" type="source" :id="item.id" @saved="load" />
+          </td>
+        </tr>
+      </template>
+      <tr v-if="!items.length"><td colspan="6">Aucune source ne correspond.</td></tr>
     </template>
   </v-data-table-server>
   <LocalTablePagination v-if="!loading && !loadError" v-model="page" :total="visibleSources.length" label="des sources" />

@@ -59,8 +59,38 @@ tasks:
     cmds:
       - docker compose run --rm --build tests
 
+  db:up:
+    desc: Lance les conteneurs MySQL et SQL Server
+    cmds:
+      - docker compose up -d mysql mssql
+
   run:
     desc: Lance l'application (http://127.0.0.1:5178)
     deps: [build]
     cmds:
       - dotnet run --project src/DataDico --no-build -- --data-dir {{.DATA_DIR}}
+
+  stop:
+    desc: Arrete l'application lancee par task run
+    cmds:
+      - |
+        command -v lsof >/dev/null || { echo "lsof est requis pour arreter l'application." >&2; exit 1; }
+        if ! pids=$(lsof -nP -t -iTCP:5178 -sTCP:LISTEN); then
+          echo "Aucun processus en ecoute sur le port 5178, ou echec de lsof." >&2
+          exit 1
+        fi
+        for pid in $pids; do
+          process=$(ps -p "$pid" -o command=)
+          parent=$(ps -p "$pid" -o ppid= | tr -d ' ')
+          parent_process=$(ps -p "$parent" -o command=)
+          case "$process" in
+            "$PWD"/src/DataDico/bin/*/datadico\ --data-dir\ *) ;;
+            *) echo "Le processus $pid sur le port 5178 n'est pas l'application de ce depot." >&2; exit 1 ;;
+          esac
+          case "$parent_process" in
+            dotnet\ run\ --project\ src/DataDico\ --no-build\ --\ --data-dir\ *) ;;
+            *) echo "Le processus $pid n'a pas ete lance par task run." >&2; exit 1 ;;
+          esac
+          /bin/kill "$pid"
+          echo "Application arretee (PID $pid)."
+        done

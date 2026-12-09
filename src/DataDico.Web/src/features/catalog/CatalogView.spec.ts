@@ -26,7 +26,10 @@ async function mountAt(path = '/catalog') {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/catalog', component: CatalogView }] })
   await router.push(path)
   await router.isReady()
-  return mount(CatalogView, { global: { plugins: [router, createVuetify()], stubs: { RouterLink: RouterLinkStub } } })
+  return mount(CatalogView, { global: { plugins: [router, createVuetify()], stubs: {
+    RouterLink: RouterLinkStub,
+    VDialog: { props: ['modelValue'], template: '<div v-if="modelValue" role="dialog"><slot /></div>' },
+  } } })
 }
 
 const item = (id: number, schema: string, name: string, sourceName: string): SearchResponse['items'][number] => ({
@@ -35,6 +38,64 @@ const item = (id: number, schema: string, name: string, sourceName: string): Sea
 })
 
 describe('CatalogView', () => {
+  it('imports a selected JSON through preview and refreshes the catalogue after confirmation', async () => {
+    const preview = {
+      previewId: 'p1', previewVersion: 1, status: 'ready',
+      document: { sourceName: 'Ventes', engine: 'mysql', kind: 'enriched-dictionary', schemas: ['sales'], objectCount: 1, complete: false },
+      target: { displayName: 'Ventes', match: 'key' },
+      diff: { added: 1, modified: 0, retired: 0, reactivated: 0, unchanged: 0, items: [], truncated: false },
+      annotations: { added: 0, unchanged: 0, conflicts: 0, items: [] },
+      relations: { added: 0, unchanged: 0, conflicts: 0, items: [], impacted: [] },
+      retirement: { applied: false, reason: 'enriched-dictionary', absentNotRetired: 0, warnings: [] }, warnings: [],
+    }
+    const f = mockFetch((url, init) => {
+      if (url === '/api/sources' || url === '/api/domains/') return { body: [] }
+      if (url.startsWith('/api/catalog/search')) return { body: { items: [], total: 0, page: 1, pageSize: 25 } }
+      if (url === '/api/imports/preview') return { body: preview }
+      if (url.startsWith('/api/imports/p1/changes?')) return { body: { items: [], total: 0, page: 1, pageSize: 25, previewVersion: 1 } }
+      if (url === '/api/imports/p1/apply' && init?.method === 'POST') return { body: {
+        result: 'applied', sourceId: 's1',
+        counts: { added: 1, modified: 0, retired: 0, reactivated: 0, renamed: 0, relationsOrphaned: 0, relationsRevalidated: 0 },
+      } }
+    })
+    const w = await mountAt()
+    await flushPromises()
+    const button = w.findAll('button').find(item => item.text() === 'Importer JSON')!
+    const input = w.get('input[type="file"]')
+    if (!(input.element instanceof HTMLInputElement)) throw new Error('Champ fichier introuvable.')
+    const click = vi.spyOn(input.element, 'click')
+    await button.trigger('click')
+    expect(click).toHaveBeenCalledOnce()
+    const file = new File(['{}'], 'catalogue.json', { type: 'application/json' })
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [file] })
+    await input.trigger('change')
+    await flushPromises()
+    expect(w.get('[role="dialog"]').text()).toContain('catalogue.json')
+    expect(w.get('[role="dialog"]').text()).toContain('Ventes')
+    await w.get('[data-test="apply"]').trigger('click')
+    await w.get('[data-test="confirm-apply"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-test="import-result"]').text()).toContain('1 ajoute')
+    expect(f.mock.calls.filter(([url]) => String(url).startsWith('/api/catalog/search'))).toHaveLength(2)
+    await w.findAll('button').find(item => item.text() === 'Fermer')!.trigger('click')
+    expect(w.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('displays a failed import preview inside the catalogue dialog', async () => {
+    mockFetch(url => {
+      if (url === '/api/sources' || url === '/api/domains/') return { body: [] }
+      if (url.startsWith('/api/catalog/search')) return { body: { items: [], total: 0, page: 1, pageSize: 25 } }
+      if (url === '/api/imports/preview') return { status: 400, body: { code: 'invalid-json', detail: 'JSON invalide.' } }
+    })
+    const w = await mountAt()
+    await flushPromises()
+    const input = w.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [new File(['bad'], 'erreur.json')] })
+    await input.trigger('change')
+    await flushPromises()
+    expect(w.get('[role="dialog"]').get('[data-test="import-error"]').text()).toContain('invalid-json')
+  })
+
   it('shows homonyms with qualified names and their source', async () => {
     mockFetch((url) => {
       if (url === '/api/sources') return { body: [] }

@@ -27,7 +27,7 @@ Object.defineProperty(globalThis, 'ResizeObserver', {
 })
 
 function mountSources() {
-  return mount(SourcesView, { global: { plugins: [createVuetify()], stubs: { ExportDictionaryButton: true } } })
+  return mount(SourcesView, { global: { plugins: [createVuetify()], stubs: { ExportDictionaryButton: true, AnnotationEditor: true } } })
 }
 
 async function openNameFilter(w: ReturnType<typeof mount>) {
@@ -52,6 +52,20 @@ it('filters and sorts sources without changing their actions', async () => {
   expect(w.find('tbody button').text()).toBe('Modifier')
   await w.findAll('button').find(button => button.text() === 'Reinitialiser les filtres')!.trigger('click')
   expect(w.findAll('tbody tr')).toHaveLength(2)
+})
+
+it('renders a source and its expandable description row', async () => {
+  mockFetch((url) => url === '/api/sources' ? { body: [
+    { id: '1', key: 'mysql-key', displayName: 'mysql', engine: 'mysql', connectionStatus: 'not-configured', objectCount: 6, lastImportedAt: null },
+  ] } : undefined)
+  const w = mountSources()
+  await flushPromises()
+  expect(w.find('tbody tr').text()).toContain('mysql')
+  await w.findAll('tbody button').find(button => button.text() === 'Description')!.trigger('click')
+  expect(w.findAll('tbody tr')).toHaveLength(2)
+  expect(w.find('annotation-editor-stub').attributes('id')).toBe('1')
+  await w.findAll('tbody button').find(button => button.text() === 'Description')!.trigger('click')
+  expect(w.findAll('tbody tr')).toHaveLength(1)
 })
 
 it('filters and sorts all sources before paging and keeps header controls on no matches', async () => {

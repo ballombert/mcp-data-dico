@@ -5,6 +5,7 @@ import OperationDetail from './features/operations/OperationDetail.vue'
 import ImportView from './features/import/ImportView.vue'
 import CatalogView from './features/catalog/CatalogView.vue'
 import ObjectView from './features/catalog/ObjectView.vue'
+import DomainsView from './features/domains/DomainsView.vue'
 
 export const routes = [
   { path: '/', redirect: '/sources' },
@@ -14,6 +15,7 @@ export const routes = [
   { path: '/import', component: ImportView },
   { path: '/catalog', component: CatalogView },
   { path: '/catalog/objects/:id', component: ObjectView, props: true },
+  { path: '/domains', component: DomainsView },
 ]
 
 export const router = createRouter({ history: createWebHistory(), routes })

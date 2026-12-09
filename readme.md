@@ -15,7 +15,7 @@ datadico --version
 - Repertoire de donnees : `--data-dir`, sinon `DATADICO_DATA_DIR`, sinon le dossier applicatif de l'OS (`~/Library/Application Support/DataDico`, `%LOCALAPPDATA%\DataDico`, `$XDG_DATA_HOME/datadico`).
 - Secrets ([ADR-0008](docs/adr/0008-secrets-externes.md)) : une source reference un secret par nom (`secretRef`). Valeur lue dans `DATADICO_SECRET_<REF>` (majuscules, `-` et `.` remplaces par `_`), sinon dans `<data-dir>/secrets.json` (droits `600` obligatoires). Le mot de passe n'est jamais stocke dans le catalogue ni dans le JSON exporte.
 
-Depuis l'interface, creer une source et indiquer sa reference de secret, tester la connexion, choisir les schemas puis lancer l'extraction. L'operation permet de telecharger l'instantane JSON ou de previsualiser son import avant application dans le catalogue. Le JSON peut aussi etre importe hors ligne depuis la page Import.
+Depuis l'interface, creer une source et indiquer sa reference de secret, tester la connexion, choisir les schemas puis lancer l'extraction. L'operation permet de telecharger l'instantane JSON ou de previsualiser son import avant application dans le catalogue. Un bouton du catalogue permet aussi de choisir un JSON et de previsualiser son import hors ligne.
 
 Exemple de fichier `<data-dir>/secrets.json` (a conserver hors du depot) :
 
@@ -36,11 +36,14 @@ dotnet run --project src/DataDico -- --data-dir /tmp/datadico
 
 Pour le developpement de l'interface, lancer `(cd src/DataDico.Web && npm run dev)` dans un autre terminal ; Vite proxifie `/api` vers l'hote .NET au port 5178.
 
+`task run` lance l'application ; `task stop` l'arrete depuis un autre terminal, sans arreter les conteneurs.
+
 ## Tester ([ADR-0013](docs/adr/0013-tests-docker-compose.md))
 
 ```bash
 docker compose run --rm --build tests            # Vitest + tests .NET + integration MySQL 8.4 et SQL Server 2022
 docker compose up -d mysql mssql                  # bases seules pour lancer les tests depuis l'IDE
+task db:up                                      # equivalent avec Task
 ```
 
 Les resultats TRX sont ecrits dans `artifacts/test-results`. L'image SQL Server est `linux/amd64` : sur Apple Silicon, activer l'emulation Rosetta (Docker Desktop ou colima `--vm-type vz --vz-rosetta`).

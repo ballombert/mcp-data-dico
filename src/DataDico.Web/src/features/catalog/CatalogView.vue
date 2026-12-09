@@ -7,6 +7,9 @@ import { sourcesApi } from '../sources/sourcesApi'
 import { catalogApi, type SearchParams } from './catalogApi'
 import ExportDictionaryButton from '../export/ExportDictionaryButton.vue'
 import TableColumnFilterMenu from '../TableColumnFilterMenu.vue'
+import { domainsApi, type Domain } from '../domains/domainsApi'
+import ImportFileButton from '../ImportFileButton.vue'
+import ImportView from '../import/ImportView.vue'
 
 const route = useRoute()
 const initialSourceId = typeof route.query.sourceId === 'string' ? route.query.sourceId : ''
@@ -16,14 +19,27 @@ const schema = ref('')
 const kind = ref('')
 const filter = ref<NonNullable<SearchParams['filter']>>('all')
 const domain = ref('')
+const includeDomainDescendants = ref(false)
+const domains = ref<Domain[]>([])
 const page = ref(1)
 const pageSize = 25
 const sources = ref<Source[]>([])
+const allDomains = computed(() => {
+  const rows: Domain[] = []
+  const visit = (domain: Domain) => {
+    rows.push(domain)
+    domain.children.forEach(visit)
+  }
+  domains.value.forEach(visit)
+  return rows
+})
 const result = ref<SearchResponse | null>(null)
 const error = ref('')
 const sourcesError = ref('')
 const loading = ref(false)
 const dirty = ref(false)
+const importFile = ref<File | null>(null)
+const importBusy = ref(false)
 const sort = ref<SearchParams['sort']>()
 const direction = ref<SearchParams['direction']>()
 let requestId = 0
@@ -63,6 +79,7 @@ async function search(p = 1) {
       kind: kind.value || undefined,
       filter: filter.value,
       domain: domain.value.trim() || undefined,
+      includeDomainDescendants: includeDomainDescendants.value || undefined,
       page: p,
       pageSize,
       sort: sort.value,
@@ -100,6 +117,7 @@ function resetFilters() {
   kind.value = ''
   filter.value = 'all'
   domain.value = ''
+  includeDomainDescendants.value = false
   void search()
 }
 
@@ -128,6 +146,7 @@ function clearObjectFilters() {
   q.value = ''
   schema.value = ''
   domain.value = ''
+  includeDomainDescendants.value = false
 }
 
 function resetSort() {
@@ -136,9 +155,24 @@ function resetSort() {
   void search()
 }
 
-onMounted(async () => {
+async function loadSources() {
   try {
     sources.value = await sourcesApi.list()
+    sourcesError.value = ''
+  } catch (e) {
+    sourcesError.value = describe(e)
+  }
+}
+
+async function refreshAfterImport() {
+  await loadSources()
+  await search(1)
+}
+
+onMounted(async () => {
+  await loadSources()
+  try {
+    domains.value = await domainsApi.list()
   } catch (e) {
     sourcesError.value = describe(e)
   }
@@ -148,6 +182,26 @@ onMounted(async () => {
 
 <template>
   <h1>Catalogue</h1>
+  <ImportFileButton @selected="importFile = $event" />
+  <v-dialog
+    :model-value="importFile !== null"
+    :persistent="importBusy"
+    aria-label="Importer dans le catalogue"
+    max-width="1100"
+    scrollable
+    @update:model-value="open => { if (!open && !importBusy) importFile = null }"
+  >
+    <v-card rounded="lg">
+      <v-card-title>Importer dans le catalogue</v-card-title>
+      <v-card-text>
+        <ImportView v-if="importFile" :initial-file="importFile" @busy="importBusy = $event" @applied="refreshAfterImport" />
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn :disabled="importBusy" variant="text" @click="importFile = null">Fermer</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
   <div class="catalog-table-toolbar">
     <div class="catalog-table-toolbar__summary" aria-live="polite">
       <span class="catalog-table-toolbar__count">{{ activeFilterCount }} filtre(s) actif(s)</span>
@@ -218,14 +272,23 @@ onMounted(async () => {
             hide-details
             @update:model-value="markDirty"
           />
-          <v-text-field
+          <v-select
             v-model="domain"
-            aria-label="Domaine"
+            :items="allDomains"
+            item-title="name"
+            item-value="id"
+            clearable
             label="Domaine"
-            maxlength="100"
             density="compact"
             variant="outlined"
             hide-details
+            @update:model-value="markDirty"
+          />
+          <v-checkbox
+            v-model="includeDomainDescendants"
+            density="compact"
+            hide-details
+            label="Inclure les sous-domaines"
             @update:model-value="markDirty"
           />
         </TableColumnFilterMenu>

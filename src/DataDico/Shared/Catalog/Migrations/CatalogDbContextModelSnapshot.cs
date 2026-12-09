@@ -213,6 +213,62 @@ namespace DataDico.Shared.Catalog.Migrations
                     b.ToTable("CatalogColumns");
                 });
 
+            modelBuilder.Entity("DataDico.Shared.Catalog.CatalogDomain", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1L);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("ParentId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("CatalogDomains");
+                });
+
             modelBuilder.Entity("DataDico.Shared.Catalog.CatalogObject", b =>
                 {
                     b.Property<long>("Id")
@@ -306,6 +362,24 @@ namespace DataDico.Shared.Catalog.Migrations
                         .IsUnique();
 
                     b.ToTable("CatalogObjects");
+                });
+
+            modelBuilder.Entity("DataDico.Shared.Catalog.CatalogObjectDomain", b =>
+                {
+                    b.Property<long>("ObjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("DomainId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtTicks")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ObjectId", "DomainId");
+
+                    b.HasIndex("DomainId");
+
+                    b.ToTable("CatalogObjectDomains");
                 });
 
             modelBuilder.Entity("DataDico.Shared.Catalog.Source", b =>
@@ -470,6 +544,16 @@ namespace DataDico.Shared.Catalog.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DataDico.Shared.Catalog.CatalogDomain", b =>
+                {
+                    b.HasOne("DataDico.Shared.Catalog.CatalogDomain", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Parent");
+                });
+
             modelBuilder.Entity("DataDico.Shared.Catalog.CatalogObject", b =>
                 {
                     b.HasOne("DataDico.Shared.Catalog.Source", "Source")
@@ -479,6 +563,25 @@ namespace DataDico.Shared.Catalog.Migrations
                         .IsRequired();
 
                     b.Navigation("Source");
+                });
+
+            modelBuilder.Entity("DataDico.Shared.Catalog.CatalogObjectDomain", b =>
+                {
+                    b.HasOne("DataDico.Shared.Catalog.CatalogDomain", "Domain")
+                        .WithMany()
+                        .HasForeignKey("DomainId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DataDico.Shared.Catalog.CatalogObject", "Object")
+                        .WithMany()
+                        .HasForeignKey("ObjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Domain");
+
+                    b.Navigation("Object");
                 });
 
             modelBuilder.Entity("DataDico.Shared.Catalog.SourceAlias", b =>
@@ -493,6 +596,11 @@ namespace DataDico.Shared.Catalog.Migrations
             modelBuilder.Entity("DataDico.Shared.Catalog.BusinessRelationEntity", b =>
                 {
                     b.Navigation("ColumnPairs");
+                });
+
+            modelBuilder.Entity("DataDico.Shared.Catalog.CatalogDomain", b =>
+                {
+                    b.Navigation("Children");
                 });
 
             modelBuilder.Entity("DataDico.Shared.Catalog.CatalogObject", b =>

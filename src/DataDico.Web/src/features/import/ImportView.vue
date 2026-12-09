@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ApiError, describe } from '../../api/client'
 import type { ApplyResult, Preview } from '../../api/types'
@@ -9,10 +9,13 @@ import SourceResolution from './SourceResolution.vue'
 import RetirementSummary from '../sync/RetirementSummary.vue'
 import RenameMappingPanel from '../sync/RenameMappingPanel.vue'
 import { importApi, type Resolution } from './importApi'
+import ImportFileButton from '../ImportFileButton.vue'
 
+const props = defineProps<{ initialFile?: File }>()
+const emit = defineEmits<{ applied: [result: ApplyResult]; busy: [busy: boolean] }>()
 const route = useRoute()
-const file = ref<File | null>(null)
-const operationId = ref<string | null>((route.query.operation as string) ?? null)
+const file = ref<File | null>(props.initialFile ?? null)
+const operationId = ref<string | null>(props.initialFile ? null : (route.query.operation as string) ?? null)
 const preview = ref<Preview | null>(null)
 const result = ref<ApplyResult | null>(null)
 const error = ref('')
@@ -21,6 +24,7 @@ const busy = ref(false)
 const banner = ref('')
 const confirming = ref(false)
 const lastResolution = ref<Resolution>({})
+watch(busy, value => emit('busy', value), { flush: 'sync' })
 
 function replacementCount() {
   const items = [...(preview.value?.annotations.items ?? []), ...(preview.value?.relations.items ?? [])]
@@ -51,10 +55,10 @@ async function load(r: Resolution = {}) {
   preview.value = p ?? null
 }
 
-function pick(e: Event) {
-  file.value = (e.target as HTMLInputElement).files?.[0] ?? null
+function pick(selected: File) {
+  file.value = selected
   operationId.value = null
-  if (file.value) load()
+  void load()
 }
 
 async function apply() {
@@ -65,6 +69,7 @@ async function apply() {
     result.value = r
     preview.value = null
     confirming.value = false
+    emit('applied', r)
   } catch (e) {
     if (e instanceof ApiError && e.code === 'preview-stale') {
       banner.value = 'Le catalogue a change depuis l\'apercu : verifiez de nouveau les conflits.'
@@ -83,14 +88,15 @@ async function discard() {
 }
 
 onMounted(() => {
-  if (operationId.value) load()
+  if (operationId.value || file.value) void load()
 })
 </script>
 
 <template>
-  <h1>Import</h1>
+  <h1 v-if="!initialFile">Import</h1>
   <p>
-    <label>Fichier JSON : <input type="file" accept="application/json,.json" data-test="file" @change="pick" /></label>
+    <ImportFileButton :disabled="busy" @selected="pick" />
+    <span v-if="file"> {{ file.name }}</span>
     <span v-if="operationId"> ou instantane de l'operation <code>{{ operationId }}</code></span>
   </p>
   <p v-if="busy">Traitement...</p>

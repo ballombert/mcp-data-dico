@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace DataDico.Features.Catalog.BrowseCatalog;
 
 public sealed record SearchQuery(string? Q, Guid? SourceId, string? Schema, string? Kind, string? Domain, string? Filter,
-    int Page, int PageSize, string? Sort, string? Direction, string? SchemaContains);
+    int Page, int PageSize, string? Sort, string? Direction, string? SchemaContains, bool IncludeDomainDescendants);
 
 public sealed record SearchItem(long Id, Guid SourceId, string SourceName, string Schema, string Name, string QualifiedName,
     string Kind, string Status, string? Summary, int ColumnCount, string DescriptionStatus, string? Domain, bool IsIgnored,
@@ -81,7 +81,34 @@ public sealed class SearchCatalogHandler(CatalogDbContext db)
             query = query.Where(o => CatalogText.Contains(o.Schema, schemaTerm));
         }
         if (!string.IsNullOrEmpty(q.Kind)) query = query.Where(o => o.Kind == q.Kind);
-        if (!string.IsNullOrEmpty(q.Domain)) query = query.Where(o => o.Domain == q.Domain);
+        if (!string.IsNullOrEmpty(q.Domain))
+        {
+            if (Guid.TryParse(q.Domain, out var domainId))
+            {
+                var selectedIds = new HashSet<Guid> { domainId };
+                if (q.IncludeDomainDescendants)
+                {
+                    var domains = await db.CatalogDomains.AsNoTracking().ToListAsync(ct);
+                    var stack = new Stack<Guid>(selectedIds);
+                    while (stack.Count > 0)
+                    {
+                        var parent = stack.Pop();
+                        foreach (var child in domains.Where(x => x.ParentId == parent))
+                            if (selectedIds.Add(child.Id)) stack.Push(child.Id);
+                    }
+                }
+                var objectIds = await db.CatalogObjectDomains.AsNoTracking()
+                    .Where(x => selectedIds.Contains(x.DomainId))
+                    .Select(x => x.ObjectId)
+                    .Distinct()
+                    .ToListAsync(ct);
+                query = query.Where(o => objectIds.Contains(o.Id));
+            }
+            else
+            {
+                query = query.Where(o => o.Domain == q.Domain);
+            }
+        }
         if (!string.IsNullOrWhiteSpace(q.Q))
         {
             var term = q.Q.Trim();

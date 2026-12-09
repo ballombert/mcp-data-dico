@@ -7,7 +7,7 @@ import AnnotationEditor from './AnnotationEditor.vue'
 import ColumnAnnotationDialog from './ColumnAnnotationDialog.vue'
 import RelationsPanel from '../relations/RelationsPanel.vue'
 import { containsText, sortRows, useTableSort } from '../tableSort'
-import LocalTableFilter from '../LocalTableFilter.vue'
+import TableColumnFilterMenu from '../TableColumnFilterMenu.vue'
 import LocalTablePagination from '../LocalTablePagination.vue'
 
 const props = defineProps<{ id: string }>()
@@ -22,10 +22,34 @@ const nullable = ref('')
 const sensitive = ref('')
 const indexName = ref('')
 const indexUnique = ref('')
-const columnSort = useTableSort<'ordinal' | 'name' | 'type'>()
-const indexSort = useTableSort<'name' | 'unique'>()
+type ColumnSort = 'ordinal' | 'name' | 'type'
+type IndexSort = 'name' | 'unique'
+const columnSort = useTableSort<ColumnSort>()
+const indexSort = useTableSort<IndexSort>()
 const columnPage = ref(1)
 const indexPage = ref(1)
+const columnHeaders = [
+  { title: '#', key: 'ordinal', sortable: true },
+  { title: 'Nom', key: 'name', sortable: true },
+  { title: 'Type', key: 'type', value: 'nativeType', sortable: true },
+  { title: 'Null', key: 'nullable', sortable: false },
+  { title: 'Defaut', key: 'default', sortable: false },
+  { title: 'Commentaire natif', key: 'comment', sortable: false },
+  { title: 'Description métier', key: 'description', sortable: false },
+  { title: 'Action', key: 'action', sortable: false },
+]
+const indexHeaders = [
+  { title: 'Nom', key: 'name', sortable: true },
+  { title: 'Unique', key: 'unique', sortable: true },
+  { title: 'Colonnes', key: 'columns', sortable: false },
+  { title: 'Filtre', key: 'filter', sortable: false },
+]
+const columnSortBy = computed(() => columnSort.field.value
+  ? [{ key: columnSort.field.value, order: columnSort.direction.value }] : [])
+const indexSortBy = computed(() => indexSort.field.value
+  ? [{ key: indexSort.field.value, order: indexSort.direction.value }] : [])
+const columnFilterCount = computed(() => [columnName.value.trim(), columnType.value.trim(), nullable.value, sensitive.value].filter(Boolean).length)
+const indexFilterCount = computed(() => [indexName.value.trim(), indexUnique.value].filter(Boolean).length)
 const visibleColumns = computed(() => {
   const rows = (obj.value?.columns ?? []).filter(c =>
     containsText(c.name, columnName.value) && containsText(c.nativeType, columnType.value)
@@ -53,6 +77,24 @@ function resetColumnFilters() { columnName.value = ''; columnType.value = ''; nu
 function resetIndexFilters() { indexName.value = ''; indexUnique.value = ''; indexPage.value = 1 }
 function resetColumnSort() { columnSort.reset(); columnPage.value = 1 }
 function resetIndexSort() { indexSort.reset(); indexPage.value = 1 }
+function updateColumnSort(items: { key: string; order?: boolean | 'asc' | 'desc' }[]) {
+  const item = items.find(i => i.order !== false && (i.key === 'ordinal' || i.key === 'name' || i.key === 'type'))
+  if (!item || (item.key !== 'ordinal' && item.key !== 'name' && item.key !== 'type')) columnSort.reset()
+  else {
+    columnSort.field.value = item.key
+    columnSort.direction.value = item.order === 'desc' ? 'desc' : 'asc'
+  }
+  columnPage.value = 1
+}
+function updateIndexSort(items: { key: string; order?: boolean | 'asc' | 'desc' }[]) {
+  const item = items.find(i => i.order !== false && (i.key === 'name' || i.key === 'unique'))
+  if (!item || (item.key !== 'name' && item.key !== 'unique')) indexSort.reset()
+  else {
+    indexSort.field.value = item.key
+    indexSort.direction.value = item.order === 'desc' ? 'desc' : 'asc'
+  }
+  indexPage.value = 1
+}
 
 async function load(id = props.id) {
   const version = ++loadVersion
@@ -97,51 +139,64 @@ const cols = (c: string[]) => c.join(', ')
     <AnnotationEditor type="object" :id="obj.id" :native-comment="obj.nativeComment" @saved="load()" />
 
     <h2>Colonnes</h2>
-    <div>
-      <button type="button" @click="resetColumnFilters">Reinitialiser les filtres des colonnes</button>
-      <button type="button" @click="resetColumnSort">Reinitialiser le tri des colonnes</button>
+    <div class="object-table-toolbar">
+      <p aria-live="polite">{{ visibleColumns.length }} colonne(s) correspondante(s) · {{ columnFilterCount }} filtre(s) actif(s)</p>
+      <div>
+        <v-btn :disabled="columnFilterCount === 0" prepend-icon="mdi-filter-off-outline" size="small" variant="text" @click="resetColumnFilters">Reinitialiser les filtres des colonnes</v-btn>
+        <v-btn :disabled="!columnSort.field.value" prepend-icon="mdi-sort-off" size="small" variant="text" @click="resetColumnSort">Reinitialiser le tri des colonnes</v-btn>
+      </div>
     </div>
-    <p aria-live="polite">{{ visibleColumns.length }} colonne(s) correspondante(s)</p>
-    <p v-if="!visibleColumns.length">{{ obj.columns.length ? 'Aucune colonne ne correspond.' : 'Aucune colonne.' }}</p>
-    <table v-if="obj.columns.length" class="columns">
-      <thead><tr>
-        <th :aria-sort="columnSort.state('ordinal')"><button @click="columnSort.toggle('ordinal')"># <span aria-hidden="true">{{ columnSort.symbol('ordinal') }}</span></button></th>
-        <th :aria-sort="columnSort.state('name')"><button @click="columnSort.toggle('name')">Nom <span aria-hidden="true">{{ columnSort.symbol('name') }}</span></button><LocalTableFilter label="nom et sensibilite des colonnes" :summary="[columnName, sensitive && `Sensible : ${sensitive === 'true' ? 'oui' : 'non'}`].filter(Boolean).join(', ')"><label>Nom de colonne <input v-model="columnName" /></label><label>Sensible <select v-model="sensitive"><option value="">Tous</option><option value="true">Oui</option><option value="false">Non</option></select></label></LocalTableFilter></th>
-        <th :aria-sort="columnSort.state('type')"><button @click="columnSort.toggle('type')">Type <span aria-hidden="true">{{ columnSort.symbol('type') }}</span></button><LocalTableFilter label="type de colonne" :summary="columnType"><label>Type de colonne <input v-model="columnType" /></label></LocalTableFilter></th>
-        <th>Null <LocalTableFilter label="nullabilite" :summary="nullable ? (nullable === 'true' ? 'oui' : 'non') : ''"><label>Nullable <select v-model="nullable"><option value="">Tous</option><option value="true">Oui</option><option value="false">Non</option></select></label></LocalTableFilter></th><th>Defaut</th><th>Commentaire natif</th><th>Description métier</th><th>Action</th>
-      </tr></thead>
-      <tbody>
-        <tr v-for="c in pageColumns" :key="c.id">
-          <td>{{ c.ordinal }}</td>
-          <td>{{ c.name }}
-            <span v-if="c.isIdentity" class="badge">identite</span>
-            <span v-if="c.isComputed" class="badge">calculee</span>
-            <span v-if="c.annotation.isSensitive" class="badge warn">Sensible</span>
-            <span v-if="c.annotation.enumValues.length" class="badge">Enumeration ({{ c.annotation.enumValues.length }})</span>
-          </td>
-          <td>{{ c.nativeType }}</td>
-          <td>{{ c.isNullable ? 'oui' : 'non' }}</td>
-          <td>{{ c.defaultValue ?? '' }}</td>
-          <td>{{ c.comment ?? '' }}</td>
-          <td class="column-description">
-            <template v-if="c.annotation.description">{{ c.annotation.description }}</template>
-            <span v-else class="column-description__empty">Aucune description métier</span>
-          </td>
-          <td class="column-action">
-            <v-btn
-              color="primary"
-              :aria-label="`Annoter la colonne ${c.name}`"
-              prepend-icon="mdi-pencil-outline"
-              size="small"
-              variant="tonal"
-              @click="editingColumn = { id: c.id, name: c.name, comment: c.comment }"
-            >
-              Annoter
-            </v-btn>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <v-data-table-server class="data-table columns" :headers="columnHeaders" :items="pageColumns"
+      :items-length="visibleColumns.length" :items-per-page="25" :page="columnPage" :sort-by="columnSortBy"
+      :mobile="false" density="comfortable" hide-default-footer item-value="id"
+      :no-data-text="obj.columns.length ? 'Aucune colonne ne correspond.' : 'Aucune colonne.'"
+      @update:sort-by="updateColumnSort">
+      <template #header.name="{ column, isSorted, getSortIcon }">
+        <div class="data-table__header">
+          <span>{{ column.title }} <v-icon v-if="isSorted(column)" :icon="getSortIcon(column)" aria-hidden="true" size="small" /></span>
+          <TableColumnFilterMenu label="nom et sensibilite des colonnes" :active="Boolean(columnName.trim() || sensitive)" @clear="columnName = ''; sensitive = ''">
+            <v-text-field v-model="columnName" label="Nom de colonne" aria-label="Nom de colonne" density="compact" variant="outlined" hide-details />
+            <v-select v-model="sensitive" label="Sensible" aria-label="Sensible" :items="[{ title: 'Tous', value: '' }, { title: 'Oui', value: 'true' }, { title: 'Non', value: 'false' }]" density="compact" variant="outlined" hide-details />
+          </TableColumnFilterMenu>
+        </div>
+      </template>
+      <template #header.type="{ column, isSorted, getSortIcon }">
+        <div class="data-table__header">
+          <span>{{ column.title }} <v-icon v-if="isSorted(column)" :icon="getSortIcon(column)" aria-hidden="true" size="small" /></span>
+          <TableColumnFilterMenu label="type de colonne" :active="Boolean(columnType.trim())" @clear="columnType = ''">
+            <v-text-field v-model="columnType" label="Type de colonne" aria-label="Type de colonne" density="compact" variant="outlined" hide-details />
+          </TableColumnFilterMenu>
+        </div>
+      </template>
+      <template #header.nullable="{ column }">
+        <div class="data-table__header">
+          <span>{{ column.title }}</span>
+          <TableColumnFilterMenu label="nullabilite" :active="Boolean(nullable)" @clear="nullable = ''">
+            <v-select v-model="nullable" label="Nullable" aria-label="Nullable" :items="[{ title: 'Tous', value: '' }, { title: 'Oui', value: 'true' }, { title: 'Non', value: 'false' }]" density="compact" variant="outlined" hide-details />
+          </TableColumnFilterMenu>
+        </div>
+      </template>
+      <template #item.name="{ item }">
+        {{ item.name }}
+        <span v-if="item.isIdentity" class="badge">identite</span>
+        <span v-if="item.isComputed" class="badge">calculee</span>
+        <span v-if="item.annotation.isSensitive" class="badge warn">Sensible</span>
+        <span v-if="item.annotation.enumValues.length" class="badge">Enumeration ({{ item.annotation.enumValues.length }})</span>
+      </template>
+      <template #item.nullable="{ item }">{{ item.isNullable ? 'oui' : 'non' }}</template>
+      <template #item.default="{ item }">{{ item.defaultValue ?? '' }}</template>
+      <template #item.comment="{ item }">{{ item.comment ?? '' }}</template>
+      <template #item.description="{ item }">
+        <span v-if="item.annotation.description">{{ item.annotation.description }}</span>
+        <span v-else class="column-description__empty">Aucune description métier</span>
+      </template>
+      <template #item.action="{ item }">
+        <v-btn color="primary" :aria-label="`Annoter la colonne ${item.name}`" prepend-icon="mdi-pencil-outline"
+          size="small" variant="tonal" @click="editingColumn = { id: item.id, name: item.name, comment: item.comment }">
+          Annoter
+        </v-btn>
+      </template>
+    </v-data-table-server>
     <LocalTablePagination v-model="columnPage" :total="visibleColumns.length" label="des colonnes" />
     <template v-if="obj.retiredColumns.length">
       <h3>Colonnes retirees</h3>
@@ -177,29 +232,64 @@ const cols = (c: string[]) => c.join(', ')
     <RelationsPanel :object="obj" />
 
     <h2>Index</h2>
-    <div>
-      <button type="button" @click="resetIndexFilters">Reinitialiser les filtres des index</button>
-      <button type="button" @click="resetIndexSort">Reinitialiser le tri des index</button>
+    <div class="object-table-toolbar">
+      <p aria-live="polite">{{ visibleIndexes.length }} index correspondant(s) · {{ indexFilterCount }} filtre(s) actif(s)</p>
+      <div>
+        <v-btn :disabled="indexFilterCount === 0" prepend-icon="mdi-filter-off-outline" size="small" variant="text" @click="resetIndexFilters">Reinitialiser les filtres des index</v-btn>
+        <v-btn :disabled="!indexSort.field.value" prepend-icon="mdi-sort-off" size="small" variant="text" @click="resetIndexSort">Reinitialiser le tri des index</v-btn>
+      </div>
     </div>
-    <p aria-live="polite">{{ visibleIndexes.length }} index correspondant(s)</p>
-    <p v-if="!visibleIndexes.length">{{ obj.indexes.length ? 'Aucun index ne correspond.' : 'Aucun index.' }}</p>
-    <table v-if="obj.indexes.length">
-      <thead><tr>
-        <th :aria-sort="indexSort.state('name')"><button @click="indexSort.toggle('name')">Nom <span aria-hidden="true">{{ indexSort.symbol('name') }}</span></button><LocalTableFilter label="nom d'index" :summary="indexName"><label>Nom d'index <input v-model="indexName" /></label></LocalTableFilter></th>
-        <th :aria-sort="indexSort.state('unique')"><button @click="indexSort.toggle('unique')">Unique <span aria-hidden="true">{{ indexSort.symbol('unique') }}</span></button><LocalTableFilter label="unicite" :summary="indexUnique ? (indexUnique === 'true' ? 'unique' : 'non unique') : ''"><label>Unicite <select v-model="indexUnique"><option value="">Tous</option><option value="true">Unique</option><option value="false">Non unique</option></select></label></LocalTableFilter></th>
-        <th>Colonnes</th><th>Filtre</th>
-      </tr></thead>
-      <tbody>
-        <tr v-for="ix in pageIndexes" :key="ix.name">
-          <td>{{ ix.name }} <span v-if="ix.isPrimaryKey" class="badge">PK</span></td>
-          <td>{{ ix.isUnique ? 'oui' : 'non' }}</td>
-          <td>{{ ix.columns.map((c) => `${c.name ?? c.expression}${c.isDescending ? ' DESC' : ''}${c.isIncluded ? ' (incluse)' : ''}`).join(', ') }}</td>
-          <td>{{ ix.filter ?? '' }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <v-data-table-server class="data-table indexes" :headers="indexHeaders" :items="pageIndexes"
+      :items-length="visibleIndexes.length" :items-per-page="25" :page="indexPage" :sort-by="indexSortBy"
+      :mobile="false" density="comfortable" hide-default-footer item-value="name"
+      :no-data-text="obj.indexes.length ? 'Aucun index ne correspond.' : 'Aucun index.'"
+      @update:sort-by="updateIndexSort">
+      <template #header.name="{ column, isSorted, getSortIcon }">
+        <div class="data-table__header">
+          <span>{{ column.title }} <v-icon v-if="isSorted(column)" :icon="getSortIcon(column)" aria-hidden="true" size="small" /></span>
+          <TableColumnFilterMenu label="nom d'index" :active="Boolean(indexName.trim())" @clear="indexName = ''">
+            <v-text-field v-model="indexName" label="Nom d'index" aria-label="Nom d'index" density="compact" variant="outlined" hide-details />
+          </TableColumnFilterMenu>
+        </div>
+      </template>
+      <template #header.unique="{ column, isSorted, getSortIcon }">
+        <div class="data-table__header">
+          <span>{{ column.title }} <v-icon v-if="isSorted(column)" :icon="getSortIcon(column)" aria-hidden="true" size="small" /></span>
+          <TableColumnFilterMenu label="unicite" :active="Boolean(indexUnique)" @clear="indexUnique = ''">
+            <v-select v-model="indexUnique" label="Unicite" aria-label="Unicite" :items="[{ title: 'Tous', value: '' }, { title: 'Unique', value: 'true' }, { title: 'Non unique', value: 'false' }]" density="compact" variant="outlined" hide-details />
+          </TableColumnFilterMenu>
+        </div>
+      </template>
+      <template #item.name="{ item }">{{ item.name }} <span v-if="item.isPrimaryKey" class="badge">PK</span></template>
+      <template #item.unique="{ item }">{{ item.isUnique ? 'oui' : 'non' }}</template>
+      <template #item.columns="{ item }">{{ item.columns.map((c) => `${c.name ?? c.expression}${c.isDescending ? ' DESC' : ''}${c.isIncluded ? ' (incluse)' : ''}`).join(', ') }}</template>
+      <template #item.filter="{ item }">{{ item.filter ?? '' }}</template>
+    </v-data-table-server>
     <LocalTablePagination v-model="indexPage" :total="visibleIndexes.length" label="des index" />
     <ColumnAnnotationDialog v-if="editingColumn" :column-id="editingColumn.id" :column-name="editingColumn.name"
       :native-comment="editingColumn.comment" @close="editingColumn = null" @saved="load(); editingColumn = null" />
   </template>
 </template>
+
+<style scoped>
+.object-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.65rem;
+}
+
+.object-table-toolbar p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.object-table-toolbar > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+</style>

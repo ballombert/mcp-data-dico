@@ -31,6 +31,9 @@ const obj: CatalogObject = {
 }
 
 function mountView(id: string) {
+  vi.stubGlobal('visualViewport', {
+    addEventListener() {}, removeEventListener() {}, width: 1024, height: 768, offsetLeft: 0, offsetTop: 0,
+  })
   vi.stubGlobal('ResizeObserver', class {
     observe() {}
     unobserve() {}
@@ -57,7 +60,7 @@ describe('ObjectView', () => {
     expect(w.text()).toContain('Description et domaine métier')
     expect(w.text()).toContain('Description métier')
     expect(w.text()).toContain('Aucune description métier')
-    expect(w.text()).toContain('Domaine métier')
+    expect(w.text()).toContain('Domaines métier')
     expect(w.text()).toContain('Exclure des outils MCP')
     expect(w.text()).toContain('Annoter')
     await w.get('button[aria-label="Annoter la colonne order_id"]').trigger('click')
@@ -80,19 +83,21 @@ describe('ObjectView', () => {
     const w = mountView('7')
     await flushPromises()
     await w.get('button[aria-label="Filtrer nom et sensibilite des colonnes"]').trigger('click')
-    const sensitiveSelect = w.findAll('select').find(select => select.element.parentElement?.textContent?.includes('Sensible'))!
-    await sensitiveSelect.setValue('true')
-    expect(w.findAll('table.columns tbody tr')).toHaveLength(1)
-    expect(w.find('table.columns tbody').text()).toContain('line_no')
+    await flushPromises()
+    const sensitiveSelect = w.findAllComponents({ name: 'VSelect' }).find(select => select.props('label') === 'Sensible')!
+    sensitiveSelect.vm.$emit('update:modelValue', 'true')
+    await flushPromises()
+    expect(w.findAll('.columns tbody tr')).toHaveLength(1)
+    expect(w.find('.columns tbody').text()).toContain('line_no')
     await w.findAll('button').find(button => button.text() === 'Reinitialiser les filtres des colonnes')!.trigger('click')
-    const nameSort = w.findAll('table.columns th button').find(button => button.text().includes('Nom'))!
+    const nameSort = w.findAll('.columns th').find(header => header.text().includes('Nom'))!
     await nameSort.trigger('click')
-    expect(w.findAll('table.columns tbody tr')[0]!.text()).toContain('line_no')
+    expect(w.findAll('.columns tbody tr')[0]!.text()).toContain('line_no')
     await w.get('button[aria-label="Annoter la colonne line_no"]').trigger('click')
     await flushPromises()
     expect(w.text()).toContain('line_no')
     await w.findAll('button').find(button => button.text() === 'Reinitialiser le tri des colonnes')!.trigger('click')
-    expect(w.findAll('table.columns tbody tr')[0]!.text()).toContain('order_id')
+    expect(w.findAll('.columns tbody tr')[0]!.text()).toContain('order_id')
   })
 
   it('filters indexes by uniqueness and name', async () => {
@@ -106,10 +111,11 @@ describe('ObjectView', () => {
     const w = mountView('7')
     await flushPromises()
     await w.get('button[aria-label="Filtrer unicite"]').trigger('click')
-    const unique = w.findAll('select').find(select => select.element.parentElement?.textContent?.includes('Unicite'))!
-    await unique.setValue('true')
-    expect(w.text()).toContain('PK_LINES')
-    expect(w.text()).not.toContain('IX_ORDER')
+    await flushPromises()
+    w.findAllComponents({ name: 'VSelect' }).find(select => select.props('label') === 'Unicite')!.vm.$emit('update:modelValue', 'true')
+    await flushPromises()
+    expect(w.find('.indexes tbody').text()).toContain('PK_LINES')
+    expect(w.find('.indexes tbody').text()).not.toContain('IX_ORDER')
   })
 
   it('paginates columns and indexes independently after filtering and sorting', async () => {
@@ -123,21 +129,24 @@ describe('ObjectView', () => {
     await flushPromises()
     await w.get('nav[aria-label="Pagination des colonnes"] button:last-child').trigger('click')
     await w.get('nav[aria-label="Pagination des index"] button:last-child').trigger('click')
-    expect(w.find('table.columns tbody tr').text()).toContain('col_25')
+    expect(w.find('.columns tbody tr').text()).toContain('col_25')
     await w.get('button[aria-label="Filtrer unicite"]').trigger('click')
-    await w.findAll('select').find(s => s.element.parentElement?.textContent?.includes('Unicite'))!.setValue('true')
+    await flushPromises()
+    w.findAllComponents({ name: 'VSelect' }).find(select => select.props('label') === 'Unicite')!.vm.$emit('update:modelValue', 'true')
+    await flushPromises()
     expect(w.get('nav[aria-label="Pagination des index"]').text()).toContain('Page 1 / 2')
     expect(w.get('nav[aria-label="Pagination des colonnes"]').text()).toContain('Page 2 / 2')
-    const nameSort = w.findAll('table.columns th button').find(b => b.text().includes('Nom'))!
+    const nameSort = w.findAll('.columns th').find(header => header.text().includes('Nom'))!
     await nameSort.trigger('click')
     await nameSort.trigger('click')
     expect(w.get('nav[aria-label="Pagination des colonnes"]').text()).toContain('Page 1 / 2')
-    expect(w.find('table.columns tbody tr').text()).toContain('col_31')
+    expect(w.find('.columns tbody tr').text()).toContain('col_31')
     expect(w.find('button[aria-label="Annoter la colonne col_31"]').exists()).toBe(true)
     await w.get('button[aria-label="Filtrer type de colonne"]').trigger('click')
-    await w.get('table.columns input').setValue('inexistant')
+    await flushPromises()
+    await w.findAllComponents({ name: 'VTextField' }).find(field => field.props('label') === 'Type de colonne')!.setValue('inexistant')
     expect(w.text()).toContain('Aucune colonne ne correspond.')
-    expect(w.find('table.columns').exists()).toBe(true)
+    expect(w.find('.columns table').exists()).toBe(true)
   })
 
   it('clamps pages after reloading smaller data', async () => {
@@ -153,11 +162,11 @@ describe('ObjectView', () => {
     w.findComponent(AnnotationEditor).vm.$emit('saved')
     await flushPromises()
     expect(w.get('nav[aria-label="Pagination des colonnes"]').text()).toContain('Page 2 / 2')
-    expect(w.findAll('table.columns tbody tr')).toHaveLength(2)
+    expect(w.findAll('.columns tbody tr')).toHaveLength(2)
   })
 
   it('shows that a retired object keeps its documentation', async () => {
-    mockFetch((url) => url === '/api/catalog/objects/7'
+    mockFetch((url) => url === '/api/domains/' ? { body: [] } : url === '/api/catalog/objects/7'
       ? { body: { ...obj, status: 'retired', retiredAt: '2026-12-08T00:00:00Z' } }
       : { body: { items: [], total: 0 } })
     const w = mountView('7')
