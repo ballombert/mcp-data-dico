@@ -63,6 +63,11 @@ public class RenameMappingTests
         var item = Assert.Single(mapped.GetProperty("diff").GetProperty("items").EnumerateArray());
         Assert.Equal("renamed", item.GetProperty("change").GetString());
         Assert.Equal(identities.Id, item.GetProperty("objectId").GetInt64());
+        var changes = await app.Client.GetFromJsonAsync<JsonElement>(
+            $"/api/imports/{preview.GetProperty("previewId").GetString()}/changes?change=renamed");
+        var paged = Assert.Single(changes.GetProperty("items").EnumerateArray());
+        Assert.Equal("customer", paged.GetProperty("from").GetProperty("name").GetString());
+        Assert.Equal(item.GetProperty("columns").GetRawText(), paged.GetProperty("columns").GetRawText());
         var apply = await Apply(app, preview.GetProperty("previewId").GetString()!,
             mapped.GetProperty("previewVersion").GetInt64());
 

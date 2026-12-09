@@ -42,6 +42,30 @@ public class BrowseCatalogTests
     }
 
     [Fact]
+    public async Task Search_ignores_unicode_case_but_not_accents()
+    {
+        await using var app = await TestApp.StartAsync();
+        await app.ImportAsync(TestData.Document("k", ["s"], [
+            TestData.Table("s", "ÉLÈVE", TestData.Col("id", 1)),
+            TestData.Table("s", "eleve", TestData.Col("id", 1))]));
+        var result = await app.Client.GetFromJsonAsync<JsonElement>("/api/catalog/search?q=%C3%A9l%C3%A8ve");
+        Assert.Equal("ÉLÈVE", Assert.Single(result.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Schema_text_filter_is_case_insensitive_and_literal_without_changing_exact_schema()
+    {
+        await using var app = await TestApp.StartAsync();
+        await app.ImportAsync(TestData.Document("k", ["École_1", "ecoleX1"], [
+            TestData.Table("École_1", "a", TestData.Col("id", 1)),
+            TestData.Table("ecoleX1", "b", TestData.Col("id", 1))]));
+        var result = await app.Client.GetFromJsonAsync<JsonElement>("/api/catalog/search?schemaContains=%C3%A9COLE_");
+        Assert.Equal("École_1", Assert.Single(result.GetProperty("items").EnumerateArray()).GetProperty("schema").GetString());
+        var exact = await app.Client.GetFromJsonAsync<JsonElement>("/api/catalog/search?schema=cole");
+        Assert.Equal(0, exact.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task Paging_reports_total_without_silent_loss()
     {
         await using var app = await TestApp.StartAsync();
@@ -60,13 +84,41 @@ public class BrowseCatalogTests
     [Theory]
     [InlineData("pageSize=101")]
     [InlineData("page=0")]
+    [InlineData("page=2147483647&pageSize=100")]
     [InlineData("kind=procedure")]
     [InlineData("filter=bad")]
+    [InlineData("sort=unknown")]
+    [InlineData("sort=object&direction=unknown")]
+    [InlineData("direction=desc")]
     public async Task Invalid_parameters_return_400(string query)
     {
         await using var app = await TestApp.StartAsync();
         var response = await app.Client.GetAsync($"/api/catalog/search?{query}");
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("asc", new[] { "small", "equal_a", "equal_b", "large" })]
+    [InlineData("desc", new[] { "large", "equal_a", "equal_b", "small" })]
+    public async Task Sorts_filtered_results_before_pagination_with_stable_ties(string direction, string[] expected)
+    {
+        await using var app = await TestApp.StartAsync();
+        var small = TestData.Table("s", "small", TestData.Col("id", 1));
+        var equalA = TestData.Table("s", "equal_a", TestData.Col("id", 1), TestData.Col("c", 2));
+        var equalB = TestData.Table("s", "equal_b", TestData.Col("id", 1), TestData.Col("c", 2));
+        var large = TestData.Table("s", "large", Enumerable.Range(1, 10).Select(i => TestData.Col($"c{i}", i)).ToArray());
+        var excluded = TestData.Table("other", "excluded", TestData.Col("id", 1));
+        await app.ImportAsync(TestData.Document("k", ["s", "other"], [small, equalA, equalB, large, excluded]));
+
+        var names = new List<string>();
+        for (var page = 1; page <= 2; page++)
+        {
+            var result = await app.Client.GetFromJsonAsync<JsonElement>(
+                $"/api/catalog/search?schema=s&sort=columns&direction={direction}&pageSize=2&page={page}");
+            Assert.Equal(4, result.GetProperty("total").GetInt32());
+            names.AddRange(result.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString()!));
+        }
+        Assert.Equal(expected, names);
     }
 
     [Fact]

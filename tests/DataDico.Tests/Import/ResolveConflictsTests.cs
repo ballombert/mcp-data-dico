@@ -133,6 +133,22 @@ public class ResolveConflictsTests
     }
 
     [Fact]
+    public async Task Stale_resolution_version_does_not_replace_newer_choices()
+    {
+        await using var app = await StartWithLocalAsync("Local");
+        var preview = await PreviewAsync(app, Enriched("Import"));
+        var version = preview.GetProperty("previewVersion").GetInt64();
+        var first = await app.Client.PutAsJsonAsync($"/api/imports/{Id(preview)}/resolutions",
+            new { previewVersion = version, all = "replace" });
+        Assert.True(first.IsSuccessStatusCode);
+        var stale = await app.Client.PutAsJsonAsync($"/api/imports/{Id(preview)}/resolutions",
+            new { previewVersion = version, all = "keep-local" });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var page = await app.Client.GetFromJsonAsync<JsonElement>($"/api/imports/{Id(preview)}/conflicts");
+        Assert.Equal("replace", page.GetProperty("items")[0].GetProperty("choice").GetString());
+    }
+
+    [Fact]
     public async Task Relation_conflict_by_key_can_be_replaced()
     {
         await using var app = await StartWithLocalAsync("Local");
@@ -196,6 +212,50 @@ public class ResolveConflictsTests
         Assert.Equal(100, second.GetProperty("items").GetArrayLength());
         Assert.Empty(first.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetString())
             .Intersect(second.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetString())));
+    }
+
+    [Fact]
+    public async Task Conflicts_filter_and_sort_globally_before_pagination()
+    {
+        await using var app = await StartWithLocalAsync("Local");
+        app.Db(db =>
+        {
+            foreach (var column in db.CatalogColumns.Where(c => c.ObjectId == 1))
+            {
+                column.DescriptionStatus = "documented";
+                column.Description = "Local-" + column.Name;
+            }
+            db.SaveChanges();
+            return 0;
+        });
+        var doc = Enriched("Import");
+        foreach (var column in doc.Objects![0].Columns!)
+            column.Annotation = Annotation("Import-" + column.Name);
+        var preview = await PreviewAsync(app, doc);
+        var id = Id(preview);
+
+        var firstResponse = await app.Client.GetAsync(
+            $"/api/imports/{id}/conflicts?target=CUSTOMER&sort=target&direction=asc&page=1&pageSize=1");
+        var first = await firstResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var second = await app.Client.GetFromJsonAsync<JsonElement>(
+            $"/api/imports/{id}/conflicts?target=customer&sort=target&direction=asc&page=2&pageSize=1");
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(3, first.GetProperty("total").GetInt32());
+        Assert.Equal(1, first.GetProperty("items").GetArrayLength());
+        Assert.Equal(1, second.GetProperty("items").GetArrayLength());
+        Assert.NotEqual(first.GetProperty("items")[0].GetProperty("id").GetString(),
+            second.GetProperty("items")[0].GetProperty("id").GetString());
+
+        var literalWildcard = await app.Client.GetFromJsonAsync<JsonElement>(
+            $"/api/imports/{id}/conflicts?target=%25");
+        Assert.Equal(0, literalWildcard.GetProperty("total").GetInt32());
+        var accentIsDistinct = await app.Client.GetFromJsonAsync<JsonElement>(
+            $"/api/imports/{id}/conflicts?target=CUST%C3%93MER");
+        Assert.Equal(0, accentIsDistinct.GetProperty("total").GetInt32());
+        var invalidSort = await app.Client.GetAsync($"/api/imports/{id}/conflicts?sort=unknown");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSort.StatusCode);
+        var overflow = await app.Client.GetAsync($"/api/imports/{id}/conflicts?page=2147483647&pageSize=500");
+        Assert.Equal(HttpStatusCode.BadRequest, overflow.StatusCode);
     }
 
     private static async Task<TestApp> StartWithLocalAsync(string description)

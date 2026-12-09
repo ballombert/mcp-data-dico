@@ -1,6 +1,6 @@
 # ADR-0012 - Frontend Vue embarque
 
-- Statut : Acceptee
+- Statut : Remplacee par ADR-0018
 - Date : 2026-12-07
 
 ## Decision

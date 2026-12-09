@@ -1,11 +1,13 @@
 using DataDico.Shared.Catalog;
 using DataDico.Shared.Catalog.Annotations;
 using DataDico.Shared.Contract;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace DataDico.Features.Catalog.BrowseCatalog;
 
-public sealed record SearchQuery(string? Q, Guid? SourceId, string? Schema, string? Kind, string? Domain, string? Filter, int Page, int PageSize);
+public sealed record SearchQuery(string? Q, Guid? SourceId, string? Schema, string? Kind, string? Domain, string? Filter,
+    int Page, int PageSize, string? Sort, string? Direction, string? SchemaContains);
 
 public sealed record SearchItem(long Id, Guid SourceId, string SourceName, string Schema, string Name, string QualifiedName,
     string Kind, string Status, string? Summary, int ColumnCount, string DescriptionStatus, string? Domain, bool IsIgnored,
@@ -33,19 +35,30 @@ public sealed class SearchCatalogHandler(CatalogDbContext db)
         if (q.Q is { Length: > MaxQueryLength }) issues.Add(new("q", "length", $"{MaxQueryLength} caracteres maximum."));
         if (q.Page < 1) issues.Add(new("page", "range", "page >= 1."));
         if (q.PageSize is < 1 or > MaxPageSize) issues.Add(new("pageSize", "range", $"pageSize entre 1 et {MaxPageSize}."));
+        if (q.Page > 0 && q.PageSize > 0 && ((long)q.Page - 1) * q.PageSize > int.MaxValue)
+            issues.Add(new("page", "range", "La page demandee depasse la limite de pagination."));
         if (q.Kind is not null && !ObjectKinds.IsValid(q.Kind)) issues.Add(new("kind", "invalid-value", "table ou view."));
         if (q.Domain is { Length: > 100 }) issues.Add(new("domain", "length", "100 caracteres maximum."));
+        if (q.SchemaContains is { Length: > MaxQueryLength }) issues.Add(new("schemaContains", "length", $"{MaxQueryLength} caracteres maximum."));
         if (q.Filter is not null and not (SearchFilters.All or SearchFilters.Undocumented or SearchFilters.Cleared
             or SearchFilters.Retired or SearchFilters.Ignored))
             issues.Add(new("filter", "invalid-value", "all, undocumented, cleared, retired ou ignored."));
+        if (q.Sort is not null and not ("object" or "source" or "kind" or "columns"))
+            issues.Add(new("sort", "invalid-value", "object, source, kind ou columns."));
+        if (q.Direction is not null and not ("asc" or "desc"))
+            issues.Add(new("direction", "invalid-value", "asc ou desc."));
+        if (q.Direction is not null && q.Sort is null)
+            issues.Add(new("direction", "invalid-value", "Un tri est requis."));
         return issues;
     }
 
-    public static string EscapeLike(string value) =>
-        value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
-
     public async Task<SearchResponse> HandleAsync(SearchQuery q, CancellationToken ct)
     {
+        var connection = (SqliteConnection)db.Database.GetDbConnection();
+        connection.CreateFunction<string?, string, bool>("datadico_contains",
+            (value, term) => value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true);
+        connection.CreateCollation("datadico_nocase",
+            (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left, right));
         var query = db.CatalogObjects.AsNoTracking().AsQueryable();
         query = (q.Filter ?? SearchFilters.All) switch
         {
@@ -62,21 +75,42 @@ public sealed class SearchCatalogHandler(CatalogDbContext db)
         };
         if (q.SourceId is { } sid) query = query.Where(o => o.SourceId == sid);
         if (!string.IsNullOrEmpty(q.Schema)) query = query.Where(o => o.Schema == q.Schema);
+        if (!string.IsNullOrWhiteSpace(q.SchemaContains))
+        {
+            var schemaTerm = q.SchemaContains.Trim();
+            query = query.Where(o => CatalogText.Contains(o.Schema, schemaTerm));
+        }
         if (!string.IsNullOrEmpty(q.Kind)) query = query.Where(o => o.Kind == q.Kind);
         if (!string.IsNullOrEmpty(q.Domain)) query = query.Where(o => o.Domain == q.Domain);
         if (!string.IsNullOrWhiteSpace(q.Q))
         {
-            var pattern = $"%{EscapeLike(q.Q.Trim())}%";
-            query = query.Where(o => EF.Functions.Like(o.Schema, pattern, "\\")
-                                     || EF.Functions.Like(o.Name, pattern, "\\")
-                                     || (o.NativeComment != null && EF.Functions.Like(o.NativeComment, pattern, "\\"))
-                                     || (o.Description != null && EF.Functions.Like(o.Description, pattern, "\\"))
-                                     || (o.Domain != null && EF.Functions.Like(o.Domain, pattern, "\\")));
+            var term = q.Q.Trim();
+            query = query.Where(o => CatalogText.Contains(o.Schema, term)
+                                     || CatalogText.Contains(o.Name, term)
+                                     || CatalogText.Contains(o.NativeComment, term)
+                                     || CatalogText.Contains(o.Description, term)
+                                     || CatalogText.Contains(o.Domain, term));
         }
 
         var total = await query.CountAsync(ct);
-        var rows = await query
-            .OrderBy(o => o.Source!.DisplayName).ThenBy(o => o.SourceId).ThenBy(o => o.Schema).ThenBy(o => o.Name)
+        var descending = q.Direction == "desc";
+        var ordered = q.Sort switch
+        {
+            "object" => descending
+                ? query.OrderByDescending(o => EF.Functions.Collate(o.Schema + "." + o.Name, "datadico_nocase"))
+                : query.OrderBy(o => EF.Functions.Collate(o.Schema + "." + o.Name, "datadico_nocase")),
+            "source" => descending
+                ? query.OrderByDescending(o => EF.Functions.Collate(o.Source!.DisplayName, "datadico_nocase"))
+                : query.OrderBy(o => EF.Functions.Collate(o.Source!.DisplayName, "datadico_nocase")),
+            "kind" => descending
+                ? query.OrderByDescending(o => EF.Functions.Collate(o.Kind, "datadico_nocase"))
+                : query.OrderBy(o => EF.Functions.Collate(o.Kind, "datadico_nocase")),
+            "columns" => descending
+                ? query.OrderByDescending(o => o.Columns.Count(c => c.Status == CatalogStatus.Active))
+                : query.OrderBy(o => o.Columns.Count(c => c.Status == CatalogStatus.Active)),
+            _ => query.OrderBy(o => o.Source!.DisplayName).ThenBy(o => o.SourceId).ThenBy(o => o.Schema).ThenBy(o => o.Name),
+        };
+        var rows = await ordered.ThenBy(o => o.Id)
             .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
             .Select(o => new
             {

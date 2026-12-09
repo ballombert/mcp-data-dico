@@ -13,7 +13,8 @@ public static class BrowseCatalogEndpoints
             string? kind, string? filter, int? page, int? pageSize, CancellationToken ct) =>
         {
             var query = new SearchQuery(q, sourceId, schema, NullIfEmpty(kind), NullIfEmpty(ctx.Request.Query["domain"]),
-                NullIfEmpty(filter), page ?? 1, pageSize ?? 25);
+                NullIfEmpty(filter), page ?? 1, pageSize ?? 25, NullIfEmpty(ctx.Request.Query["sort"]),
+                NullIfEmpty(ctx.Request.Query["direction"]), NullIfEmpty(ctx.Request.Query["schemaContains"]));
             var issues = SearchCatalogHandler.Validate(query);
             return issues.Count > 0
                 ? Problems.Result(ctx, 400, "validation-failed", "Parametres de recherche invalides.", issues)

@@ -17,17 +17,50 @@ function move(index: number, delta: number) {
 </script>
 
 <template>
-  <section>
-    <p><strong>Valeurs et libelles ({{ model.length }}/500)</strong></p>
-    <p><strong>Ne saisissez ni donnees personnelles ni secrets dans les valeurs et libelles.</strong></p>
-    <div v-for="(item, i) in model" :key="i" class="enum-row">
-      <input v-model="item.value" maxlength="200" placeholder="Valeur" :aria-label="`Valeur ${i + 1}`" />
-      <input v-model="item.label" maxlength="500" placeholder="Libelle" :aria-label="`Libelle ${i + 1}`" />
-      <button type="button" aria-label="Monter" @click="move(i, -1)">↑</button>
-      <button type="button" aria-label="Descendre" @click="move(i, 1)">↓</button>
-      <button type="button" aria-label="Supprimer" @click="model.splice(i, 1)">×</button>
+  <section class="enum-editor">
+    <div class="enum-editor__heading">
+      <div>
+        <h3>Valeurs d’énumération</h3>
+        <p>{{ model.length }} / 500 valeurs</p>
+      </div>
+      <v-btn
+        color="primary"
+        :disabled="model.length >= 500"
+        prepend-icon="mdi-plus"
+        size="small"
+        variant="tonal"
+        @click="model.push({ value: '', label: '' })"
+      >
+        Ajouter
+      </v-btn>
     </div>
-    <button type="button" :disabled="model.length >= 500" @click="model.push({ value: '', label: '' })">Ajouter</button>
-    <p v-if="duplicate !== undefined" class="error">Valeur dupliquee : {{ duplicate }}</p>
+    <div v-for="(item, i) in model" :key="i" class="enum-row">
+      <v-text-field
+        v-model="item.value"
+        :aria-label="`Valeur ${i + 1}`"
+        density="compact"
+        hide-details
+        label="Valeur"
+        maxlength="200"
+        variant="outlined"
+      />
+      <v-text-field
+        v-model="item.label"
+        :aria-label="`Libellé ${i + 1}`"
+        density="compact"
+        hide-details
+        label="Libellé"
+        maxlength="500"
+        variant="outlined"
+      />
+      <div class="enum-row__actions">
+        <v-btn icon="mdi-arrow-up" :disabled="i === 0" size="small" variant="text" aria-label="Monter" @click="move(i, -1)" />
+        <v-btn icon="mdi-arrow-down" :disabled="i === model.length - 1" size="small" variant="text" aria-label="Descendre" @click="move(i, 1)" />
+        <v-btn icon="mdi-delete-outline" color="error" size="small" variant="text" aria-label="Supprimer" @click="model.splice(i, 1)" />
+      </div>
+    </div>
+    <v-alert v-if="duplicate !== undefined" density="compact" type="error" variant="tonal">
+      Valeur dupliquée : {{ duplicate }}
+    </v-alert>
   </section>
 </template>

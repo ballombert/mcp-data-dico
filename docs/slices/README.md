@@ -66,3 +66,10 @@ Workflow : [ADR-0014](../adr/0014-workflow-agents.md). Story map : [user-story-m
 |---|---|---|---|
 | [US-04](./R5/US-04-executer-comme-service/README.md) | Executer le programme comme service | `Hosting/ServiceMode` | A specifier |
 | [US-38](./R5/US-38-sauvegarder-restaurer/README.md) | Sauvegarder et restaurer le dictionnaire | `Operations/BackupRestore` | A specifier |
+
+## R6 - Filtres et tri des tableaux
+
+| Story | Titre | Slice code | Statut |
+|---|---|---|---|
+| [US-45](./R6/US-45-filtrer-tableaux/README.md) | Filtrer les tableaux | Catalogue et tableaux Vue | En revue |
+| [US-46](./R6/US-46-trier-tableaux/README.md) | Trier les tableaux | Catalogue et tableaux Vue | En revue |

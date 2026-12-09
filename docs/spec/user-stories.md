@@ -4,7 +4,7 @@ Statut : backlog fonctionnel propose, a valider avant implementation.
 
 References : [specifications](./specifications-fonctionnelles.md), [story map](./user-story-map.md).
 
-Toutes les stories ci-dessous sont dans le perimetre confirme. R1 a R5 indiquent leur increment de recette, pas une estimation de charge. Les limites mentionnees sont les limites documentees du produit ; leurs valeurs restent a fixer avant implementation.
+Les stories R1 a R5 sont dans le perimetre initial confirme ; leurs increments indiquent la recette, pas une estimation de charge. Les stories de domaines restent proposees hors increment ; les stories de tableaux forment R6. Les limites mentionnees sont les limites documentees du produit ; leurs valeurs restent a fixer avant implementation.
 
 ## R1 - Schema portable
 
@@ -360,6 +360,86 @@ Toutes les stories ci-dessous sont dans le perimetre confirme. R1 a R5 indiquent
 - **Etant donne** un catalogue utilise, **quand** je lance la sauvegarde documentee, **alors** j'obtiens un instantane coherent incluant les ecritures commises, sans dependre d'une copie brute incomplete du fichier SQLite.
 - **Etant donne** une sauvegarde compatible et toutes les autres instances arretees, **quand** je confirme sa restauration en acces exclusif, **alors** objets et annotations sont retrouves ; les secrets externes restent a configurer separement.
 - **Etant donne** un fichier invalide ou un catalogue encore utilise par une autre instance, **quand** je tente la restauration, **alors** elle est refusee avant remplacement et le catalogue courant reste intact.
+
+## Proposition a planifier - Gestion des domaines
+
+Les regles et scenarios detailles sont dans la [specification de gestion des domaines](./gestion-domaines.md). Ces stories ne modifient pas retroactivement le contenu des increments R1 a R5.
+
+### US-39 - Administrer les domaines en arborescence
+
+**Acteur / besoin :** En tant que referent metier, je veux creer, consulter, modifier, deplacer et supprimer les domaines afin d'organiser le catalogue.
+
+**Exigences :** EF-16.
+
+- **Etant donne** des domaines et sous-domaines, **quand** je consulte et modifie l'arborescence, **alors** les chemins affiches suivent les deplacements, les identites sont conservees et les cycles ou doublons entre freres sont refuses.
+- **Etant donne** un domaine avec enfants ou affectations, **quand** je demande sa suppression, **alors** elle est refusee avec diagnostic ; un domaine vide peut etre supprime apres confirmation.
+
+### US-40 - Distinguer visuellement les domaines
+
+**Acteur / besoin :** En tant que referent metier, je veux associer couleurs et icones aux domaines afin de reconnaitre leurs branches.
+
+**Exigences :** EF-16.
+
+- **Etant donne** une racine avec couleur et un enfant avec icone, **quand** je consulte l'arbre, **alors** l'enfant affiche une nuance distincte de son parent, son nom et son icone.
+- **Etant donne** une branche existante, **quand** je change sa couleur racine ou la deplace, **alors** les nuances des descendants sont recalculees et restent visibles apres rechargement.
+
+### US-41 - Affecter des domaines aux objets
+
+**Acteur / besoin :** En tant qu'analyste, je veux ajouter ou retirer des domaines sur une table ou vue afin de la classer dans plusieurs branches.
+
+**Exigences :** EF-06, EF-07, EF-16.
+
+- **Etant donne** une table ou vue, **quand** je lui affecte plusieurs domaines ou en retire un, **alors** les autres affectations et annotations sont conservees.
+- **Etant donne** un domaine avec descendants, **quand** je filtre le catalogue, **alors** je peux choisir les seules affectations directes ou inclure explicitement les descendants, sans doublon.
+
+### US-42 - Affecter des domaines en masse
+
+**Acteur / besoin :** En tant qu'analyste, je veux ajouter ou retirer un domaine sur une selection explicite afin de classer plusieurs objets en une action.
+
+**Exigences :** EF-07, EF-16.
+
+- **Etant donne** une selection d'objets, **quand** je confirme l'ajout ou le retrait d'un domaine, **alors** seul ce domaine change pour toute la selection et les autres affectations restent intactes.
+- **Etant donne** une selection perimee ou un conflit sur un objet, **quand** je confirme, **alors** aucun changement du lot n'est applique et le diagnostic est visible.
+
+### US-43 - Fusionner deux domaines
+
+**Acteur / besoin :** En tant que referent metier, je veux fusionner un domaine dans un autre afin de reorganiser le catalogue sans perte.
+
+**Exigences :** EF-07, EF-16.
+
+- **Etant donne** deux domaines distincts, **quand** je confirme l'apercu de fusion, **alors** les affectations sont transferees sans doublon, les enfants sont conserves et la cible garde son identite et son apparence.
+- **Etant donne** une cible descendante, une collision de noms ou un apercu perime, **quand** je tente la fusion, **alors** elle est refusee sans changement partiel.
+
+### US-44 - Preserver et partager les domaines
+
+**Acteur / besoin :** En tant que referent metier, je veux conserver mes domaines lors des migrations, synchronisations et exports afin de partager mon dictionnaire sans perdre sa classification.
+
+**Exigences :** EF-04, EF-09, EF-10, EF-16.
+
+- **Etant donne** des annotations avec l'ancien domaine texte, **quand** le catalogue est migre ou un ancien dictionnaire importe, **alors** les affectations sont conservees sans rapprochement silencieux de domaines distincts.
+- **Etant donne** un dictionnaire avec plusieurs domaines et sous-domaines, **quand** je l'exporte puis l'importe, **alors** les domaines utilises, leurs ancetres et affectations sont conserves ; les conflits et limites de compatibilite sont explicites.
+
+## R6 - Filtres et tri des tableaux
+
+Les tableaux concernes et les regles detaillees figurent dans la [specification des filtres et tris](./filtres-tris-tableaux.md).
+
+### US-45 - Filtrer les tableaux
+
+**Acteur / besoin :** En tant qu'utilisateur, je veux combiner et reinitialiser les filtres des tableaux afin de retrouver les lignes pertinentes.
+
+**Exigences :** EF-06, EF-17.
+
+- **Etant donne** un tableau comportant plusieurs pages, **quand** j'applique plusieurs filtres, **alors** les resultats et le total portent sur toutes les lignes interrogeables, pas seulement la page affichee.
+- **Etant donne** des filtres actifs ou une liste tronquee, **quand** je consulte le tableau, **alors** les criteres et limites sont visibles et les actions ou choix existants ne sont pas modifies par le filtrage.
+
+### US-46 - Trier les tableaux
+
+**Acteur / besoin :** En tant qu'utilisateur, je veux ordonner les lignes selon leurs colonnes pertinentes afin de comparer les informations.
+
+**Exigences :** EF-06, EF-17.
+
+- **Etant donne** une colonne triable, **quand** je choisis un sens, **alors** toutes les lignes filtrees sont triees avant pagination avec un ordre stable et le sens est accessible au clavier.
+- **Etant donne** un tableau trie, **quand** je reinitialise le tri, **alors** son ordre initial est restaure sans modifier les donnees ni les actions associees aux lignes.
 
 ## Regle de cloture d'une story
 

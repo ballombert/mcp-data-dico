@@ -18,6 +18,16 @@ const error = ref('')
 const conflictVersion = ref<number>()
 const saving = ref(false)
 const isObject = computed(() => props.type === 'object')
+const statusLabel = computed(() => ({
+  undocumented: 'À documenter',
+  documented: 'Documentée',
+  cleared: 'Description effacée',
+}[form.descriptionStatus]))
+const statusColor = computed(() => ({
+  undocumented: 'warning',
+  documented: 'success',
+  cleared: 'secondary',
+}[form.descriptionStatus]))
 
 async function load() {
   error.value = ''
@@ -39,6 +49,10 @@ async function load() {
 function clearDescription() {
   form.descriptionStatus = 'cleared'
   form.description = ''
+}
+
+function markDocumented(value: string) {
+  if (value) form.descriptionStatus = 'documented'
 }
 
 async function save() {
@@ -72,26 +86,75 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="annotation-editor">
-    <p><strong>Ne saisissez ni donnees personnelles ni secrets.</strong></p>
-    <p v-if="nativeComment"><em>Commentaire natif (source) :</em> {{ nativeComment }}</p>
-    <label>Description
-      <textarea v-model="form.description" maxlength="4000"
-        @input="form.description && (form.descriptionStatus = 'documented')" />
-    </label>
-    <button type="button" @click="clearDescription">Effacer la description</button>
-    <label v-if="isObject">Domaine
-      <input v-model="form.domain" maxlength="100" />
-    </label>
-    <label v-if="isObject">
-      <input v-model="form.isIgnored" type="checkbox" /> Ignorer cet objet
-      <small>Exclu des outils MCP a partir de R3.</small>
-    </label>
-    <button type="button" :disabled="saving" @click="save">Enregistrer l'annotation</button>
-    <p v-if="conflictVersion" class="error">
-      Version courante : {{ conflictVersion }}.
-      <button type="button" @click="load">Recharger</button>
-    </p>
-    <p class="error">{{ error }}</p>
-  </section>
+  <v-card class="annotation-card" variant="outlined" rounded="lg">
+    <v-card-item>
+      <div class="annotation-card__heading">
+        <div>
+          <v-card-title>Description et domaine métier</v-card-title>
+          <v-card-subtitle>Décrivez le sens fonctionnel de cet objet pour les équipes.</v-card-subtitle>
+        </div>
+        <v-chip :color="statusColor" size="small" variant="tonal">{{ statusLabel }}</v-chip>
+      </div>
+    </v-card-item>
+
+    <v-card-text class="annotation-card__body">
+      <v-alert class="annotation-notice" density="compact" icon="mdi-shield-lock-outline" type="info" variant="tonal">
+        N’incluez pas de données personnelles ni de secrets.
+      </v-alert>
+      <v-alert v-if="nativeComment" class="annotation-native-comment" density="compact" icon="mdi-database-outline" type="info" variant="outlined">
+        <strong>Commentaire natif de la source</strong>
+        <div>{{ nativeComment }}</div>
+      </v-alert>
+
+      <v-textarea
+        v-model="form.description"
+        auto-grow
+        counter="4000"
+        hint="Expliquez à quoi sert cet objet et ce que ses données représentent."
+        label="Description"
+        maxlength="4000"
+        persistent-hint
+        rows="4"
+        variant="outlined"
+        density="comfortable"
+        @update:model-value="markDocumented"
+      />
+
+      <div v-if="isObject" class="annotation-card__metadata">
+        <v-text-field
+          v-model="form.domain"
+          hint="Ex. : Finance, Ventes ou Ressources humaines"
+          label="Domaine métier"
+          maxlength="100"
+          persistent-hint
+          prepend-inner-icon="mdi-shape-outline"
+          variant="outlined"
+          density="comfortable"
+        />
+        <v-switch
+          v-model="form.isIgnored"
+          color="primary"
+          hide-details
+          label="Exclure des outils MCP"
+        />
+        <p class="annotation-card__hint">L’objet restera dans le catalogue, mais ne sera pas exposé par les outils MCP à partir de R3.</p>
+      </div>
+
+      <v-alert v-if="conflictVersion" class="annotation-feedback" density="compact" type="warning" variant="tonal">
+        La version a changé ({{ conflictVersion }}). Rechargez les données avant de réessayer.
+        <v-btn class="ml-2" size="small" variant="text" @click="load">Recharger</v-btn>
+      </v-alert>
+      <v-alert v-if="error" class="annotation-feedback" density="compact" type="error" variant="tonal">{{ error }}</v-alert>
+    </v-card-text>
+
+    <v-divider />
+    <v-card-actions class="annotation-card__actions">
+      <v-btn color="primary" :disabled="saving" prepend-icon="mdi-content-save-outline" variant="flat" @click="save">
+        Enregistrer
+      </v-btn>
+      <v-btn color="secondary" prepend-icon="mdi-eraser" variant="text" @click="clearDescription">
+        Effacer la description
+      </v-btn>
+    </v-card-actions>
+  </v-card>
 </template>

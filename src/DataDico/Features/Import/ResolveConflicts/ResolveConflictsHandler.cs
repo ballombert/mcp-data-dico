@@ -10,23 +10,60 @@ public sealed class ResolveConflictsHandler(PreviewStore store, SnapshotLimits l
 {
     private const int DefaultPageSize = 50;
 
-    public ConflictOutcome Get(Guid previewId, string? type, int? page, int? pageSize)
+    public ConflictOutcome Get(Guid previewId, string? type, string? target, string? choice, string? sort,
+        string? direction, int? page, int? pageSize)
     {
         if (!store.TryGet(previewId, out var preview)) return NotFound();
         if (pageSize is < 1 or > 500 || page is < 1)
             return Invalid([new("$", "validation-failed", "Pagination invalide.")]);
+        if (((long)(page ?? 1) - 1) * (pageSize ?? DefaultPageSize) > int.MaxValue)
+            return Invalid([new("page", "validation-failed", "Page trop grande.")]);
+        if (target is { Length: > 200 })
+            return Invalid([new("target", "value-too-long", "Valeur trop longue.")]);
+        if (choice is not null && choice is not (ResolutionChoices.KeepLocal or ResolutionChoices.Replace))
+            return Invalid([new("choice", "invalid-choice", "Choix invalide.")]);
+        if (sort is not null && sort is not ("target" or "choice"))
+            return Invalid([new("sort", "invalid-sort", "Tri invalide.")]);
+        if (direction is not null && direction is not ("asc" or "desc"))
+            return Invalid([new("direction", "invalid-sort", "Sens de tri invalide.")]);
         lock (preview!.SyncRoot)
         {
             var items = preview.Diff.AnnotationConflicts.Concat(preview.Diff.RelationConflicts)
-                .Where(x => type is null || x.Target.Type == type).ToList();
+                .Where(x => type is null || x.Target.Type == type)
+                .Where(x => target is null || TargetText(x).Contains(target, StringComparison.OrdinalIgnoreCase))
+                .Where(x => choice is null || x.Choice == choice)
+                .ToList();
+            if (sort is not null)
+            {
+                var descending = direction == "desc";
+                items = items.OrderBy(x => sort == "target" ? TargetText(x) : x.Choice,
+                        Comparer<string>.Create((left, right) => CompareText(left, right, descending)))
+                    .ThenBy(x => x.Id, StringComparer.Ordinal).ToList();
+            }
             var currentPage = page ?? 1;
             var size = pageSize ?? DefaultPageSize;
             return new(200, new
             {
-                items = items.Skip((currentPage - 1) * size).Take(size),
+                items = items.Skip((currentPage - 1) * size).Take(size).ToList(),
                 total = items.Count, page = currentPage, pageSize = size, previewVersion = preview.PreviewVersion,
             });
         }
+    }
+
+    private static string TargetText(ConflictItem item)
+    {
+        var target = item.Target;
+        if (target.Type == "relation") return $"Relation {target.RelationKey}";
+        return string.Join('.', new[] { target.Schema, target.Object, target.Column }
+            .Where(x => !string.IsNullOrEmpty(x)));
+    }
+
+    private static int CompareText(string? left, string? right, bool descending)
+    {
+        if (left is null) return right is null ? 0 : 1;
+        if (right is null) return -1;
+        var comparison = StringComparer.OrdinalIgnoreCase.Compare(left, right);
+        return descending ? -comparison : comparison;
     }
 
     public ConflictOutcome Resolve(Guid previewId, ResolutionRequest request)
@@ -40,6 +77,8 @@ public sealed class ResolveConflictsHandler(PreviewStore store, SnapshotLimits l
             issues.Add(new("all", "invalid-choice", "Choix invalide."));
         lock (preview!.SyncRoot)
         {
+            if (request.PreviewVersion is { } version && version != preview.PreviewVersion)
+                return new(409, ErrorCode: "preview-changed", ErrorMessage: "L'apercu a change. Rechargez les conflits.");
             var conflicts = preview.Diff.AnnotationConflicts.Concat(preview.Diff.RelationConflicts).ToList();
             var ids = conflicts.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
             foreach (var item in items)

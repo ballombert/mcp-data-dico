@@ -11,6 +11,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     public DbSet<CatalogColumn> CatalogColumns => Set<CatalogColumn>();
     public DbSet<BusinessRelationEntity> BusinessRelations => Set<BusinessRelationEntity>();
     public DbSet<BusinessRelationColumnEntity> BusinessRelationColumns => Set<BusinessRelationColumnEntity>();
+    public DbSet<CatalogDomain> CatalogDomains => Set<CatalogDomain>();
+    public DbSet<CatalogObjectDomain> CatalogObjectDomains => Set<CatalogObjectDomain>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
@@ -21,6 +23,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.HasDbFunction(typeof(CatalogText).GetMethod(nameof(CatalogText.Contains))!)
+            .HasName("datadico_contains").IsBuiltIn();
         b.Entity<Source>(e =>
         {
             e.HasIndex(x => x.Key).IsUnique();
@@ -65,6 +69,33 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             e.Property(x => x.EnumValuesJson).HasDefaultValue("[]");
             e.Property(x => x.AnnotationVersion).HasDefaultValue(1L).IsConcurrencyToken();
             e.Ignore(x => x.EnumValues);
+        });
+        b.Entity<CatalogDomain>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Key).IsUnique();
+            e.HasIndex(x => new { x.ParentId, x.Name }).IsUnique();
+            e.Property(x => x.Key).HasMaxLength(32);
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Icon).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Color).HasMaxLength(7).IsRequired();
+            e.Property(x => x.Version).HasDefaultValue(1L).IsConcurrencyToken();
+            e.HasOne(x => x.Parent)
+                .WithMany(x => x.Children)
+                .HasForeignKey(x => x.ParentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<CatalogObjectDomain>(e =>
+        {
+            e.HasKey(x => new { x.ObjectId, x.DomainId });
+            e.HasOne(x => x.Object)
+                .WithMany()
+                .HasForeignKey(x => x.ObjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Domain)
+                .WithMany()
+                .HasForeignKey(x => x.DomainId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<BusinessRelationEntity>(e =>
         {

@@ -5,9 +5,12 @@ export interface SearchParams {
   q?: string
   sourceId?: string
   schema?: string
+  schemaContains?: string
   kind?: string
   filter?: 'all' | 'undocumented' | 'cleared' | 'retired' | 'ignored'
   domain?: string
+  sort?: 'object' | 'source' | 'kind' | 'columns'
+  direction?: 'asc' | 'desc'
   page?: number
   pageSize?: number
 }

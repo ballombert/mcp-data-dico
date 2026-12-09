@@ -2,7 +2,7 @@
 
 Statut : proposition a valider avant implementation.
 
-Documents associes : [story map](./user-story-map.md), [user stories](./user-stories.md).
+Documents associes : [story map](./user-story-map.md), [user stories](./user-stories.md), [gestion des domaines](./gestion-domaines.md), [filtres et tri des tableaux](./filtres-tris-tableaux.md).
 
 ## 1. Finalite
 
@@ -197,6 +197,21 @@ Variante hors ligne : les etapes 2 et 3 sont realisees ailleurs ; un JSON dispon
 - Sauvegarder de facon coherente le catalogue ; restaurer avec confirmation en acces exclusif, apres arret des autres instances.
 - Une sauvegarde de catalogue ne contient pas les secrets externes ; leur reconfiguration est expliquee.
 
+### EF-16 - Gestion des domaines metier
+
+- Gerer les domaines et sous-domaines en arborescence, avec couleur et icone ; un sous-domaine porte une nuance de son parent.
+- Affecter ou retirer des domaines individuellement ou en masse sur les tables/vues ; un objet peut appartenir a plusieurs domaines.
+- Fusionner deux domaines apres apercu et confirmation, sans perte d'affectation ni de sous-domaine.
+- Preserver les domaines lors des migrations, synchronisations et echanges enrichis ; signaler les conflits et ne jamais ecraser silencieusement une modification.
+- Les regles detaillees, limites a definir et criteres de recette figurent dans la [proposition de gestion des domaines](./gestion-domaines.md).
+
+### EF-17 - Filtres et tri des tableaux
+
+- Filtrer et trier les tableaux de l'interface sur leurs champs pertinents, avec des controles accessibles et un ordre initial restaurable.
+- Appliquer les criteres a l'ensemble des lignes interrogeables avant pagination ; signaler explicitement toute troncature et ne pas la presenter comme un resultat complet.
+- Conserver l'identite et les actions des lignes, ainsi que les choix d'import et selections explicites, sans modifier les donnees par le seul filtrage ou tri.
+- Les regles et criteres de recette figurent dans la [proposition de filtres et tri des tableaux](./filtres-tris-tableaux.md).
+
 ## 6. Informations et regles transverses
 
 | Information | Proprietaire fonctionnel | Regle |
@@ -226,13 +241,14 @@ Invariants :
 | Import / synchronisation | Choisir le fichier, associer la source, examiner le diff, resoudre les conflits, appliquer. |
 | Catalogue | Rechercher, filtrer, naviguer entre objets et relations. |
 | Fiche objet | Lire la structure, documenter, marquer ignore/sensible, gerer les relations. |
+| Domaines | Administrer l'arborescence, l'apparence, les affectations et les fusions. |
 | Analyse SQL | Choisir la source, saisir une requete, demander validation/plan, lire les diagnostics. |
 
 La sauvegarde/restauration peut etre fournie par une commande documentee ; un ecran d'administration supplementaire n'est pas requis.
 
 ## 8. Recette et decisions a clore
 
-La recette suit les scenarios des 38 stories et les invariants ci-dessus. Chaque increment livre un parcours utilisable ; aucune capacite reportee n'est affichee comme disponible.
+La recette suit les scenarios des stories et les invariants ci-dessus. Chaque increment livre un parcours utilisable ; aucune capacite reportee n'est affichee comme disponible.
 
 Decisions techniques a clore avant implementation, sans modifier le besoin :
 

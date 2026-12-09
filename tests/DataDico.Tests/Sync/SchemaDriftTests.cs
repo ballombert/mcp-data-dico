@@ -144,6 +144,72 @@ public class SchemaDriftTests
     }
 
     [Fact]
+    public async Task Diff_endpoint_filters_and_sorts_all_stored_items_before_pagination()
+    {
+        await using var app = await TestApp.StartAsync();
+        var objects = Enumerable.Range(0, 501).Select(i =>
+            TestData.Table("sales", $"t{i:D3}", TestData.Col("id", 1))).ToList();
+        var first = TestData.Document("key", ["sales"], objects);
+        await app.ImportAsync(first);
+        foreach (var item in objects) item.Comment = "changed";
+        var preview = await (await app.PreviewFileAsync(TestData.Clone(first))).Content.ReadFromJsonAsync<JsonElement>();
+        var id = preview.GetProperty("previewId").GetGuid();
+
+        var page = await app.Client.GetFromJsonAsync<JsonElement>(
+            $"/api/imports/{id}/changes?search=T&sort=object&direction=desc&page=1&pageSize=1");
+        Assert.Equal(501, page.GetProperty("total").GetInt32());
+        Assert.Equal("t500", page.GetProperty("items")[0].GetProperty("name").GetString());
+        var literalWildcard = await app.Client.GetFromJsonAsync<JsonElement>(
+            $"/api/imports/{id}/changes?search=%25");
+        Assert.Equal(0, literalWildcard.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task Structured_drift_rows_filter_and_sort_globally_before_pagination()
+    {
+        await using var app = await TestApp.StartAsync();
+        var objects = Enumerable.Range(0, 501).Select(i =>
+            TestData.Table("sales", $"t{i:D3}", TestData.Col("id", 1))).ToList();
+        var first = TestData.Document("key", ["sales"], objects);
+        await app.ImportAsync(first);
+        foreach (var item in objects) item.Comment = $"changed-{item.Name}";
+        var preview = await (await app.PreviewFileAsync(TestData.Clone(first))).Content.ReadFromJsonAsync<JsonElement>();
+        var id = preview.GetProperty("previewId").GetGuid();
+
+        var page = await app.Client.GetFromJsonAsync<JsonElement>(
+            $"/api/imports/{id}/changes/rows?change=comment-changed&sort=object&direction=desc&page=1&pageSize=1");
+        Assert.Equal(501, page.GetProperty("total").GetInt32());
+        Assert.Equal("t500", page.GetProperty("items")[0].GetProperty("name").GetString());
+        Assert.Equal("comment-changed", page.GetProperty("items")[0].GetProperty("change").GetString());
+        var invalidSort = await app.Client.GetAsync($"/api/imports/{id}/changes/rows?direction=asc");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSort.StatusCode);
+        var overflow = await app.Client.GetAsync($"/api/imports/{id}/changes/rows?page=2147483647&pageSize=500");
+        Assert.Equal(HttpStatusCode.BadRequest, overflow.StatusCode);
+    }
+
+    [Fact]
+    public async Task Null_column_values_remain_after_named_columns_in_both_sort_directions()
+    {
+        await using var app = await TestApp.StartAsync();
+        var first = TestData.Document("key", ["sales"], [TestData.Customer("sales")]);
+        await app.ImportAsync(first);
+        var changed = TestData.Clone(first);
+        changed.Objects![0].Comment = "Changed object";
+        changed.Objects[0].Columns![1].NativeType = "varchar(255)";
+        var preview = await (await app.PreviewFileAsync(changed)).Content.ReadFromJsonAsync<JsonElement>();
+        var id = preview.GetProperty("previewId").GetGuid();
+
+        foreach (var direction in new[] { "asc", "desc" })
+        {
+            var page = await app.Client.GetFromJsonAsync<JsonElement>(
+                $"/api/imports/{id}/changes/rows?sort=column&direction={direction}&pageSize=25");
+            var rows = page.GetProperty("items").EnumerateArray().ToList();
+            Assert.Equal("email", rows[0].GetProperty("column").GetString());
+            Assert.Equal(JsonValueKind.Null, rows[^1].GetProperty("column").ValueKind);
+        }
+    }
+
+    [Fact]
     public async Task Long_default_value_is_truncated_with_flag()
     {
         await using var app = await TestApp.StartAsync();

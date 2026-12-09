@@ -77,6 +77,26 @@ export interface DriftChange {
   truncated: boolean
 }
 
+export interface DriftChangeRow {
+  schema: string
+  name: string
+  kind: string
+  change: string
+  column?: string | null
+  before?: string | null
+  after?: string | null
+  annotated: boolean
+  truncated: boolean
+}
+
+export interface DriftRowsPage {
+  items: DriftChangeRow[]
+  total: number
+  page: number
+  pageSize: number
+  previewVersion: number
+}
+
 export interface ChangesPage {
   items: DiffItem[]
   total: number

@@ -28,6 +28,8 @@ Entree alternative : un utilisateur possedant deja un JSON entre directement par
 | Extraire et transporter | Extraire les metadonnees ; suivre/annuler ; exporter un instantane | US-08, US-09, US-10 |
 | Importer et comprendre | Valider le fichier ; confirmer atomiquement ; associer la source ; reimporter ; rechercher | US-11, US-12, US-13, US-14, US-15 |
 | Enrichir | Documenter ; decrire valeurs et indicateurs ; ajouter les relations ; exporter le dictionnaire | US-16, US-17, US-18, US-19 |
+| Organiser les domaines (propose) | Gerer l'arborescence et son apparence ; affecter individuellement ou en masse ; fusionner ; partager | US-39, US-40, US-41, US-42, US-43, US-44 |
+| Parcourir les tableaux (propose) | Combiner les filtres ; trier ; reinitialiser sans perdre les choix ni la selection | US-45, US-46 |
 | Maintenir | Resoudre les conflits ; examiner la derive ; traiter retraits et retours ; associer un renommage ; respecter le perimetre | US-20, US-21, US-22, US-23, US-24 |
 | Fournir le contexte IA | Brancher stdio ; lister les sources ; rechercher ; demander le contexte ; brancher HTTP | US-03, US-25, US-26, US-27, US-28 |
 | Verifier une requete | Valider ; comprendre les limites ; autoriser les plans ; plans MySQL/SQL Server ; lire les erreurs | US-29, US-30, US-31, US-32, US-33, US-34 |
@@ -37,6 +39,8 @@ Entree alternative : un utilisateur possedant deja un JSON entre directement par
 
 Tous les increments appartiennent au perimetre global confirme. Le premier n'est pas une reduction definitive du produit.
 
+Les stories US-39 a US-44 sur les [domaines](./gestion-domaines.md) restent a planifier. Les stories US-45 et US-46 constituent R6, en revue ; voir la [specification des tableaux](./filtres-tris-tableaux.md).
+
 | Increment | Resultat utilisable | Stories incluses | Demonstration de sortie |
 |---|---|---|---|
 | R1 - Schema portable | Application locale : MySQL/SQL Server -> JSON -> SQLite, import hors ligne et consultation Vue | US-01, US-02, US-05, US-06, US-07, US-08, US-09, US-10, US-11, US-12, US-13, US-14, US-15, US-35, US-36 | Extraire une source de chaque moteur, exporter, importer sans connexion, rechercher une table et retrouver les contraintes composites. Un JSON invalide ne modifie rien. |
@@ -44,6 +48,7 @@ Tous les increments appartiennent au perimetre global confirme. Le premier n'est
 | R3 - Contexte MCP | Consultation progressive en stdio et HTTP, partage local du catalogue | US-03, US-25, US-26, US-27, US-28, US-37 | Depuis un client MCP, rechercher puis lire un contexte cible sur les deux transports pendant une edition Vue, sans fuite de secrets ni ecrasement. |
 | R4 - Analyse SQL | Validation dialectale et plans estimes opt-in, accessibles par Vue/API/MCP | US-29, US-30, US-31, US-32, US-33, US-34 | Valider une requete, refuser une ecriture et une syntaxe non supportee ; obtenir un plan estime autorise pour chaque moteur sans execution metier. |
 | R5 - Exploitation durable | Fonctionnement en service natif et sauvegarde/restauration documentes | US-04, US-38 | Redemarrer le service avec le meme catalogue, sauvegarder, restaurer en acces exclusif et verifier le dictionnaire. |
+| R6 - Filtres et tri des tableaux | Filtrage et tri accessibles avant pagination dans les tableaux de l'interface | US-45, US-46 | Combiner des filtres, trier un catalogue multipage et conserver les choix d'import. |
 
 ## 4. Dependances et travaux transverses
 
@@ -70,4 +75,4 @@ Tous les increments appartiennent au perimetre global confirme. Le premier n'est
 
 ## 6. Resultat de la preparation
 
-La carte contient 38 stories, chacune affectee a un seul increment. Les fiches detaillees apportent les criteres de recette et les references EF ; la carte apporte l'ordre du parcours et les livraisons.
+La carte initiale contient 38 stories. R6 ajoute deux stories ; six stories de domaines restent proposees sans increment affecte. Les fiches detaillees apportent les criteres de recette et les references EF ; la carte apporte l'ordre du parcours et les livraisons.

@@ -15,9 +15,10 @@ Chaque ADR documente une decision structurante : contexte, decision, consequence
 | [0009](./0009-securite-locale-loopback.md) | Exposition locale et protection des requetes | Acceptee |
 | [0010](./0010-operations-longues-et-instantanes.md) | Operations longues, instantanes et import en deux temps | Acceptee |
 | [0011](./0011-analyse-sql-et-plans-estimes.md) | Analyse SQL et plans estimes | Proposee |
-| [0012](./0012-frontend-vue-embarque.md) | Frontend Vue embarque | Acceptee |
+| [0012](./0012-frontend-vue-embarque.md) | Frontend Vue embarque | Remplacee par ADR-0018 |
 | [0013](./0013-tests-docker-compose.md) | Tests executes dans Docker Compose | Acceptee |
 | [0014](./0014-workflow-agents.md) | Workflow orchestrateur / architecte / developpeur / lead dev | Acceptee |
 | [0015](./0015-annotations-versionnees-et-plan-import.md) | Annotations versionnees, dictionnaire enrichi et plan d'import partage | Proposee |
 | [0016](./0016-protection-endpoint-mcp-http.md) | Protection locale de l'endpoint MCP HTTP | Proposee |
 | [0017](./0017-parseur-mysql.md) | Parseur MySQL pour l'analyse SQL | Proposee |
+| [0018](./0018-vuetify-et-gestion-des-tableaux.md) | Vuetify et gestion des tableaux | Acceptee |
