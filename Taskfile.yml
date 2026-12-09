@@ -1,0 +1,66 @@
+version: '3'
+
+vars:
+  DATA_DIR: '{{.DATA_DIR | default "/tmp/datadico"}}'
+
+tasks:
+  default:
+    desc: Build + tests + lancement de l'application
+    cmds:
+      - task: build
+      - task: test
+      - task: run
+
+  build:
+    desc: Build du frontend (embarque dans wwwroot) puis de la solution .NET
+    cmds:
+      - task: build:web
+      - task: build:dotnet
+
+  build:web:
+    desc: Build Vue/Vite -> src/DataDico/wwwroot
+    dir: src/DataDico.Web
+    cmds:
+      - npm run build
+    sources:
+      - src/**/*
+      - index.html
+      - package.json
+      - tsconfig.json
+      - vite.config.ts
+    generates:
+      - ../DataDico/wwwroot/**/*
+
+  build:dotnet:
+    desc: Build de la solution DataDico.slnx
+    cmds:
+      - dotnet build DataDico.slnx
+
+  test:
+    desc: Tests Vitest + tests unitaires .NET
+    deps: [build]
+    cmds:
+      - task: test:web
+      - task: test:dotnet
+
+  test:web:
+    desc: Tests Vitest
+    dir: src/DataDico.Web
+    cmds:
+      - npm test
+
+  test:dotnet:
+    desc: Tests unitaires .NET (les tests d'integration passent par docker compose)
+    cmds:
+      - dotnet test tests/DataDico.Tests --no-build
+
+  test:integration:
+    desc: Suite complete via docker compose (MySQL + SQL Server)
+    cmds:
+      - docker compose run --rm --build tests
+
+  run:
+    desc: Lance l'application (http://127.0.0.1:5178)
+    deps: [build]
+    cmds:
+      - dotnet run --project src/DataDico --no-build -- --data-dir {{.DATA_DIR}}

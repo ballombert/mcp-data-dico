@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            executable: datadico
+            asset: datadico-linux-x64
+          - os: windows-latest
+            rid: win-x64
+            executable: datadico.exe
+            asset: datadico-win-x64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify release version
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if ($env:RELEASE_TAG -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw "Le tag doit respecter le format vMAJEUR.MINEUR.CORRECTIF : $env:RELEASE_TAG"
+          }
+          $version = $env:RELEASE_TAG.Substring(1)
+          $projectVersion = (dotnet msbuild src/DataDico/DataDico.csproj -getProperty:Version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $projectVersion -cne $version) {
+            throw "Le tag $env:RELEASE_TAG ne correspond pas a la version du projet : $projectVersion"
+          }
+      - name: Publish
+        shell: pwsh
+        run: |
+          dotnet publish src/DataDico/DataDico.csproj -c Release -r ${{ matrix.rid }} -o publish
+          if ($LASTEXITCODE -ne 0) { throw 'La publication a echoue' }
+      - name: Verify executable
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $output = & "./publish/${{ matrix.executable }}" --version
+          if ($LASTEXITCODE -ne 0 -or $output -cne "datadico $($env:RELEASE_TAG.Substring(1))") {
+            throw "Version du binaire inattendue : $output"
+          }
+          New-Item -ItemType Directory -Path release | Out-Null
+          Copy-Item "./publish/${{ matrix.executable }}" "./release/${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: release/${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            release/datadico-linux-x64 release/datadico-win-x64.exe \
+            --verify-tag --title "$RELEASE_TAG" --generate-notes

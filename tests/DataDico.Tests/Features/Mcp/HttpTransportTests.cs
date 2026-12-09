@@ -8,6 +8,7 @@ using DataDico.Shared.Catalog;
 using DataDico.Shared.Mcp;
 using DataDico.Tests.Infrastructure;
 using DataDico.Tests.Support;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -123,6 +124,7 @@ public class HttpTransportTests
             CatalogSeed.AddDefaultAsync,
             services => services.AddSingleton<IInterceptor>(blocker));
         await using var client = await CreateClientAsync(app);
+        blocker.Arm();
         using var cancellation = new CancellationTokenSource();
         var call = client.CallToolAsync(
             McpToolNames.ListDatasources,
@@ -130,7 +132,14 @@ public class HttpTransportTests
         await blocker.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         cancellation.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+        // RequestAborted -> CancellationToken de l'outil (spec US-28). Le SDK 2.4.1 n'envoie pas
+        // notifications/cancelled en Streamable HTTP : l'abandon HTTP peut surgir en
+        // HttpRequestException (499) au lieu d'OperationCanceledException selon la course
+        // (modelcontextprotocol/csharp-sdk#1365).
+        await blocker.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var error = await Record.ExceptionAsync(() => call);
+        Assert.True(error is OperationCanceledException or HttpRequestException,
+            $"Exception inattendue : {error?.GetType().FullName ?? "aucune"}");
         var next = await client.CallToolAsync(McpToolNames.ListDatasources);
         Assert.False(next.IsError);
     }
@@ -182,10 +191,17 @@ public class HttpTransportTests
 
     private sealed class BlockFirstReaderInterceptor : DbCommandInterceptor
     {
+        private int _armed;
         private int _blocked;
 
         public TaskCompletionSource Started { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Cancelled { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Active le blocage ; les requetes du demarrage ne sont pas interceptees.</summary>
+        public void Arm() => Volatile.Write(ref _armed, 1);
 
         public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command,
@@ -193,10 +209,18 @@ public class HttpTransportTests
             InterceptionResult<DbDataReader> result,
             CancellationToken cancellationToken = default)
         {
-            if (Interlocked.Exchange(ref _blocked, 1) == 0)
+            if (Volatile.Read(ref _armed) == 1 && Interlocked.Exchange(ref _blocked, 1) == 0)
             {
                 Started.TrySetResult();
-                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    Cancelled.TrySetResult();
+                    throw;
+                }
             }
             return await base.ReaderExecutingAsync(
                 command, eventData, result, cancellationToken);

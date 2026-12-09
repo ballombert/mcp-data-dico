@@ -53,6 +53,24 @@ scripts/publish.ps1 [-Rids ...]
 scripts/verify-published.sh          # lance le binaire publie (hote) et le binaire linux-x64 dans un conteneur sans .NET
 ```
 
+### Version et release GitHub
+
+La version courante est **0.1.0**. La source de verite est `<Version>` dans
+`src/DataDico/DataDico.csproj` : elle determine notamment la version affichee
+par `datadico --version` et `/api/health`.
+
+Pour publier une nouvelle version stable :
+
+1. Modifier `<Version>` selon le versionnement semantique `MAJEUR.MINEUR.CORRECTIF`, puis committer et pousser cette modification.
+2. Creer et pousser le tag correspondant, par exemple `git tag v0.1.0` puis `git push origin v0.1.0`.
+3. Le workflow verifie la correspondance entre le tag et le projet, construit et teste la version des executables, puis cree la release GitHub avec ses notes.
+
+La release contient deux executables autonomes x64 : `datadico-linux-x64` et
+`datadico-win-x64.exe`. Sous Linux, rendre le fichier executable avec
+`chmod +x datadico-linux-x64`. Les autres architectures restent publiables
+localement avec les scripts ci-dessus. Les tags de prerelease ne sont pas pris
+en charge par ce workflow.
+
 ## Documentation
 
 - Specifications : [fonctionnelles](docs/spec/specifications-fonctionnelles.md), [user stories](docs/spec/user-stories.md), [story map](docs/spec/user-story-map.md)

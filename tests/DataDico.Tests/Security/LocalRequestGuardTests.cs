@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using DataDico.Tests.Infrastructure;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 
 namespace DataDico.Tests.Security;
